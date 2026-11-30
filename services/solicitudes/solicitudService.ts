@@ -1,3 +1,4 @@
+import type { SolicitudDetalle } from "@/types/solicitud";
 
 export type Solicitud = {
     id_solicitud: number;
@@ -28,11 +29,27 @@ export type SolicitudesResponse = {
     solicitudes: Solicitud[];
 };
 
+type ErrorResponse = {
+    status?: "error";
+    message?: string;
+    // El middleware de roles del backend responde { error } en los 403
+    error?: string;
+    errors?: string[];
+};
+
 // El backend rechazó el token: la sesión venció o fue revocada
 export class SessionExpiredError extends Error {
     constructor() {
         super("La sesión no es válida o ha expirado.");
         this.name = "SessionExpiredError";
+    }
+}
+
+// Error con el código HTTP para que la vista distinga 401 / 403 / 404
+export class SolicitudServiceError extends Error {
+    constructor(message: string, public readonly status: number) {
+        super(message);
+        this.name = "SolicitudServiceError";
     }
 }
 
@@ -71,6 +88,27 @@ export async function getSolicitudes(
     return data;
 }
 
+export async function getSolicitudDetalle(id: string): Promise<SolicitudDetalle> {
+    const response = await fetch(`/api/solicitudes/${encodeURIComponent(id)}`, {
+        method: "GET",
+        cache: "no-store",
+    });
+
+    const data: (SolicitudDetalle & ErrorResponse) | ErrorResponse | null = await response
+        .json()
+        .catch(() => null);
+
+    if (!response.ok || !data || !("id_solicitud" in data)) {
+        const message = data?.errors?.join(". ")
+            || data?.message
+            || "No se pudo obtener la solicitud.";
+
+        throw new SolicitudServiceError(message, response.ok ? 502 : response.status);
+    }
+
+    return data;
+}
+
 // Expediente indicado por sus datos. El backend reutiliza el expediente si ya
 // existe uno con el mismo IUE (y datos coincidentes) o lo registra si es nuevo.
 export type NuevoExpediente = {
@@ -97,12 +135,6 @@ export type SolicitudCreada = {
     tipo: { id_tipo: number; nombre: string };
     estado: { id_estado: number; nombre: string };
     pendiente_asignacion: boolean;
-};
-
-type ErrorResponse = {
-    message?: string;
-    error?: string;
-    errors?: string[];
 };
 
 export async function createSolicitud(
