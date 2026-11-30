@@ -8,9 +8,7 @@ export const instant = false;
 export default function UsuariosPage() {
     return (
         <RoleGuard allowedRoles={[ROLES.ADMINISTRADOR]}>
-            <MainLayout>
-                <UserList />
-            </MainLayout>
+            <UserList />
         </RoleGuard>
     );
 }
