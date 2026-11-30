@@ -1,5 +1,5 @@
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthContext";
 import { IUE_PATTERN, SOLICITUD_LIMITS } from "@/config/solicitudes";
 import {
@@ -39,6 +39,12 @@ type FormErrors = {
 const REQUIRED = "Por favor, complete este campo";
 
 const EMPTY_ERRORS: FormErrors = { solicitud: {}, expedientes: {} };
+
+const EMPTY_FORM: SolicitudFormData = {
+    id_tipo: "",
+    origen: "",
+    observaciones: "",
+};
 
 let nextKey = 1;
 
@@ -113,11 +119,7 @@ function toNuevoExpediente(expediente: ExpedienteFormData): NuevoExpediente {
 export default function useNuevaSolicitudForm() {
     const { logout } = useAuth();
 
-    const [formData, setFormData] = useState<SolicitudFormData>({
-        id_tipo: "",
-        origen: "",
-        observaciones: "",
-    });
+    const [formData, setFormData] = useState<SolicitudFormData>(EMPTY_FORM);
     const [expedientes, setExpedientes] = useState<ExpedienteFormData[]>(() => [
         emptyExpediente(),
     ]);
@@ -132,6 +134,25 @@ export default function useNuevaSolicitudForm() {
 
     // Evita envíos duplicados por doble clic antes de que se re-renderice
     const submittingRef = useRef(false);
+
+    // Con cacheComponents, Next.js no desmonta la página al navegar: la oculta
+    // con <Activity> y conserva su estado. Cada alta de solicitud debe empezar
+    // de cero (tras guardar, cancelar o salir por el menú), así que se vacía el
+    // formulario cuando la página se oculta. useLayoutEffect hace que se limpie
+    // antes de ocultarse, sin mostrar datos viejos al volver.
+    useLayoutEffect(() => {
+        return () => {
+            const inicial = emptyExpediente();
+
+            submittingRef.current = false;
+            setFormData(EMPTY_FORM);
+            setExpedientes([inicial]);
+            setExpandedKey(inicial.key);
+            setErrors(EMPTY_ERRORS);
+            setIsSubmitting(false);
+            setSubmitError("");
+        };
+    }, []);
 
     const handleChange = useCallback(
         (field: SolicitudField, value: string | number) => {
@@ -260,6 +281,10 @@ export default function useNuevaSolicitudForm() {
             // que la página redirige al listado
             return true;
         } catch (error) {
+            // El formulario se vació mientras se guardaba (se salió de la
+            // página): el error ya no corresponde a lo que se va a mostrar
+            if (!submittingRef.current) return false;
+
             submittingRef.current = false;
             setIsSubmitting(false);
 
