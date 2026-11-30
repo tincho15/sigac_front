@@ -86,6 +86,44 @@ export async function getSolicitudes(
     return data;
 }
 
+export type EstadoActualizado = {
+    id_solicitud: number;
+    estado: {
+        id_estado: number;
+        nombre: string;
+    };
+};
+
+type EstadoResponse = ErrorResponse & {
+    solicitud?: EstadoActualizado;
+};
+
+export async function updateEstadoSolicitud(
+    id: number,
+    idEstado: number
+): Promise<EstadoActualizado> {
+    const response = await fetch(`/api/solicitudes/${id}/estado`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_estado: idEstado }),
+    });
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: EstadoResponse | null = await response.json().catch(() => null);
+
+    if (!response.ok || data?.status === "error" || !data?.solicitud) {
+        throw new SolicitudServiceError(
+            data?.message || "No se pudo actualizar el estado de la solicitud.",
+            response.ok ? 502 : response.status
+        );
+    }
+
+    return data.solicitud;
+}
+
 export async function getSolicitudDetalle(id: string): Promise<SolicitudDetalle> {
     const response = await fetch(`/api/solicitudes/${encodeURIComponent(id)}`, {
         method: "GET",

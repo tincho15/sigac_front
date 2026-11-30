@@ -1,12 +1,15 @@
 
 "use client";
 
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import {
+    Alert,
     Box,
     Button,
     CircularProgress,
     Paper,
+    Snackbar,
     Typography,
     TablePagination,
 } from "@mui/material";
@@ -16,7 +19,11 @@ import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import { useAuth } from "@/components/auth/AuthContext";
 import SolicitudesTable from "@/components/solicitudes/SolicitudesTable";
 import useSolicitudes from "@/hooks/useSolicitudes";
+import { SessionExpiredError } from "@/services/solicitudes/solicitudService";
 import { ROLES } from "@/config/roles";
+
+const UPDATE_ESTADO_ERROR =
+    "No se pudo actualizar el estado de la solicitud. Por favor, intente nuevamente";
 
 // Formulario de alta (T-24). Solo el administrador ingresa solicitudes (CU-06).
 const NEW_SOLICITUD_PATH = "/solicitudes/nueva";
@@ -33,7 +40,27 @@ export default function SolicitudesList() {
         nextPage,
         previousPage,
         retry,
+        updateEstado,
     } = useSolicitudes();
+
+    // Mensaje de error del último cambio de estado (null = sin mensaje)
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    // Si el cambio falla se avisa al usuario y el listado conserva el estado anterior.
+    // Si sale bien no se muestra aviso: la fila ya refleja el nuevo estado.
+    const handleUpdateEstado = useCallback(
+        async (idSolicitud: number, idEstado: number) => {
+            try {
+                await updateEstado(idSolicitud, idEstado);
+            } catch (error) {
+                // Con la sesión vencida el hook ya inició el cierre de sesión
+                if (error instanceof SessionExpiredError) return;
+
+                setErrorMessage(UPDATE_ESTADO_ERROR);
+            }
+        },
+        [updateEstado]
+    );
 
     const canCreate = user?.rol.nombre === ROLES.ADMINISTRADOR;
 
@@ -179,7 +206,10 @@ export default function SolicitudesList() {
 
                 {status === "success" && solicitudes.length > 0 && (
                     <>
-                        <SolicitudesTable solicitudes={solicitudes} />
+                        <SolicitudesTable
+                            solicitudes={solicitudes}
+                            onUpdateEstado={handleUpdateEstado}
+                        />
 
                         <TablePagination
                             component="div"
@@ -209,6 +239,25 @@ export default function SolicitudesList() {
                     </>
                 )}
             </Paper>
+
+            <Snackbar
+                open={errorMessage !== null}
+                autoHideDuration={5000}
+                onClose={(_, reason) => {
+                    if (reason !== "clickaway") setErrorMessage(null);
+                }}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                {errorMessage ? (
+                    <Alert
+                        severity="error"
+                        variant="filled"
+                        onClose={() => setErrorMessage(null)}
+                    >
+                        {errorMessage}
+                    </Alert>
+                ) : undefined}
+            </Snackbar>
         </Box>
     );
 }
