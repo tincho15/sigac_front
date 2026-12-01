@@ -5,8 +5,6 @@ export const instant = false;
 
 export default function SeguridadPage() {
     return (
-        <MainLayout>
-            <TwoFactorSettings />
-        </MainLayout>
+        <TwoFactorSettings />
     );
 }
