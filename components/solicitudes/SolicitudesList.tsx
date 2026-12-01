@@ -21,12 +21,11 @@ import SolicitudesTable from "@/components/solicitudes/SolicitudesTable";
 import useSolicitudes from "@/hooks/useSolicitudes";
 import { SessionExpiredError } from "@/services/solicitudes/solicitudService";
 import { ROLES } from "@/config/roles";
+// Formulario de alta (T-24). Solo el administrador ingresa solicitudes (CU-06).
+import { NEW_SOLICITUD_PATH } from "@/config/solicitudes";
 
 const UPDATE_ESTADO_ERROR =
     "No se pudo actualizar el estado de la solicitud. Por favor, intente nuevamente";
-
-// Formulario de alta (T-24). Solo el administrador ingresa solicitudes (CU-06).
-const NEW_SOLICITUD_PATH = "/solicitudes/nueva";
 
 export default function SolicitudesList() {
     const { user } = useAuth();
