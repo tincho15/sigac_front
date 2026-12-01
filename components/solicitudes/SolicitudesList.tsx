@@ -1,12 +1,15 @@
 
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
+    Alert,
     Box,
     Button,
     CircularProgress,
     Paper,
+    Snackbar,
     Typography,
     TablePagination,
 } from "@mui/material";
@@ -14,8 +17,10 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import { useAuth } from "@/components/auth/AuthContext";
+import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDialog";
 import SolicitudesTable from "@/components/solicitudes/SolicitudesTable";
 import useSolicitudes from "@/hooks/useSolicitudes";
+import type { Solicitud } from "@/services/solicitudes/solicitudService";
 import { ROLES } from "@/config/roles";
 // Formulario de alta (T-24). Solo el administrador ingresa solicitudes (CU-06).
 import { NEW_SOLICITUD_PATH } from "@/config/solicitudes";
@@ -32,9 +37,16 @@ export default function SolicitudesList() {
         nextPage,
         previousPage,
         retry,
+        updateAsignado,
     } = useSolicitudes();
 
-    const canCreate = user?.rol.nombre === ROLES.ADMINISTRADOR;
+    const isAdmin = user?.rol.nombre === ROLES.ADMINISTRADOR;
+    const canCreate = isAdmin;
+    const canAssign = isAdmin;
+
+    // Solicitud seleccionada para asignar (null: diálogo cerrado)
+    const [asignando, setAsignando] = useState<Solicitud | null>(null);
+    const [feedback, setFeedback] = useState("");
 
     return (
         <Box sx={{ maxWidth: 1280, mx: "auto", py: { xs: 2, md: 4 } }}>
@@ -178,7 +190,10 @@ export default function SolicitudesList() {
 
                 {status === "success" && solicitudes.length > 0 && (
                     <>
-                        <SolicitudesTable solicitudes={solicitudes} />
+                        <SolicitudesTable
+                            solicitudes={solicitudes}
+                            onAssign={canAssign ? setAsignando : undefined}
+                        />
 
                         <TablePagination
                             component="div"
@@ -208,6 +223,32 @@ export default function SolicitudesList() {
                     </>
                 )}
             </Paper>
+
+            {asignando && (
+                <AsignarSolicitudDialog
+                    idSolicitud={asignando.id_solicitud}
+                    asignadoActual={asignando.asignado}
+                    onClose={() => setAsignando(null)}
+                    onAssigned={(asignacion) => {
+                        updateAsignado(asignacion.id_solicitud, asignacion.asignado);
+                        setFeedback(
+                            `Solicitud #${asignacion.id_solicitud} asignada a ${asignacion.asignado.nombre}.`
+                        );
+                        setAsignando(null);
+                    }}
+                />
+            )}
+
+            <Snackbar
+                open={feedback !== ""}
+                autoHideDuration={4000}
+                onClose={() => setFeedback("")}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                <Alert severity="success" variant="filled" onClose={() => setFeedback("")}>
+                    {feedback}
+                </Alert>
+            </Snackbar>
         </Box>
     );
 }

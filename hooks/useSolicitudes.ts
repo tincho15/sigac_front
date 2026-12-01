@@ -31,9 +31,9 @@ export default function useSolicitudes() {
     }, [logout]);
 
     useEffect(() => {
+        // El paso a "loading" lo hacen los handlers que disparan la consulta
+        // (goToPage y retry); el estado inicial ya es "loading".
         let active = true;
-
-        setStatus("loading");
 
         getSolicitudes(page, PAGE_SIZE)
             .then((data) => {
@@ -65,15 +65,36 @@ export default function useSolicitudes() {
         setAttempt((current) => current + 1);
     }, []);
 
-    const nextPage = useCallback(() => {
-        setPage((current) =>
-            Math.min(current + 1, totalPages)
-        );
-    }, [totalPages]);
+    // Solo pasa a "loading" si la página cambia: si no, el efecto no se vuelve
+    // a ejecutar y el spinner quedaría visible indefinidamente.
+    const goToPage = useCallback(
+        (target: number) => {
+            const nueva = Math.min(Math.max(target, 1), Math.max(totalPages, 1));
+            if (nueva === page) return;
 
-    const previousPage = useCallback(() => {
-        setPage((current) => Math.max(current - 1, 1));
-    }, []);
+            setStatus("loading");
+            setPage(nueva);
+        },
+        [page, totalPages]
+    );
+
+    const nextPage = useCallback(() => goToPage(page + 1), [goToPage, page]);
+
+    const previousPage = useCallback(() => goToPage(page - 1), [goToPage, page]);
+
+    // Refleja una asignación recién guardada sin volver a pedir la página
+    const updateAsignado = useCallback(
+        (id_solicitud: number, asignado: Solicitud["asignado"]) => {
+            setSolicitudes((current) =>
+                current.map((solicitud) =>
+                    solicitud.id_solicitud === id_solicitud
+                        ? { ...solicitud, asignado }
+                        : solicitud
+                )
+            );
+        },
+        []
+    );
 
     return {
         status,
@@ -85,5 +106,6 @@ export default function useSolicitudes() {
         nextPage,
         previousPage,
         retry,
+        updateAsignado,
     };
 }

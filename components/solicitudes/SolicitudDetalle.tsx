@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
     CircularProgress,
     Divider,
     Paper,
+    Snackbar,
     Table,
     TableBody,
     TableCell,
@@ -19,8 +20,12 @@ import {
     Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
 
+import { useAuth } from "@/components/auth/AuthContext";
+import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDialog";
 import EstadoChip from "@/components/solicitudes/EstadoChip";
+import { ROLES } from "@/config/roles";
 import useSolicitudDetalle from "@/hooks/useSolicitudDetalle";
 import type { SolicitudDetalle as Solicitud, UsuarioResumen } from "@/types/solicitud";
 
@@ -41,7 +46,9 @@ export default function SolicitudDetalle() {
     // useParams en lugar de leer params en la página: con cacheComponents,
     // acceder a params en el servidor fuera de <Suspense> bloquea el prerender
     const { id } = useParams<{ id: string }>();
-    const { solicitud, status, error, reload } = useSolicitudDetalle(id);
+    const { solicitud, status, error, reload, refresh } = useSolicitudDetalle(id);
+    const { user } = useAuth();
+    const canAssign = user?.rol.nombre === ROLES.ADMINISTRADOR;
 
     return (
         <Box sx={{ maxWidth: 1100, mx: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
@@ -85,12 +92,29 @@ export default function SolicitudDetalle() {
                 </Alert>
             )}
 
-            {status === "success" && solicitud && <DetalleContenido solicitud={solicitud} />}
+            {status === "success" && solicitud && (
+                <DetalleContenido
+                    solicitud={solicitud}
+                    canAssign={canAssign}
+                    onAssigned={refresh}
+                />
+            )}
         </Box>
     );
 }
 
-function DetalleContenido({ solicitud }: { solicitud: Solicitud }) {
+type DetalleContenidoProps = {
+    solicitud: Solicitud;
+    canAssign: boolean;
+    onAssigned: () => Promise<void>;
+};
+
+function DetalleContenido({ solicitud, canAssign, onAssigned }: DetalleContenidoProps) {
+    const [dialogOpen, setDialogOpen] = useState(false);
+    const [feedback, setFeedback] = useState("");
+
+    const asignado = solicitud.asignacion?.asignado ?? null;
+
     return (
         <>
             {/* Encabezado */}
@@ -127,7 +151,20 @@ function DetalleContenido({ solicitud }: { solicitud: Solicitud }) {
                     <InfoItem label="Observaciones" value={orDash(solicitud.observaciones)} multiline />
                 </Section>
 
-                <Section title="Asignación">
+                <Section
+                    title="Asignación"
+                    action={canAssign && (
+                        <Button
+                            size="small"
+                            variant={solicitud.asignacion ? "outlined" : "contained"}
+                            startIcon={<AssignmentIndOutlinedIcon />}
+                            onClick={() => setDialogOpen(true)}
+                            sx={{ borderRadius: 3, boxShadow: "none" }}
+                        >
+                            {solicitud.asignacion ? "Reasignar" : "Asignar"}
+                        </Button>
+                    )}
+                >
                     {solicitud.asignacion ? (
                         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                             <InfoItem label="Asignada a" value={formatUsuario(solicitud.asignacion.asignado)} />
@@ -139,6 +176,30 @@ function DetalleContenido({ solicitud }: { solicitud: Solicitud }) {
                     )}
                 </Section>
             </Box>
+
+            {dialogOpen && (
+                <AsignarSolicitudDialog
+                    idSolicitud={solicitud.id_solicitud}
+                    asignadoActual={asignado && { id_usuario: asignado.id_usuario, nombre: asignado.nombre }}
+                    onClose={() => setDialogOpen(false)}
+                    onAssigned={(asignacion) => {
+                        setDialogOpen(false);
+                        setFeedback(`Solicitud asignada a ${asignacion.asignado.nombre}.`);
+                        void onAssigned();
+                    }}
+                />
+            )}
+
+            <Snackbar
+                open={feedback !== ""}
+                autoHideDuration={4000}
+                onClose={() => setFeedback("")}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                <Alert severity="success" variant="filled" onClose={() => setFeedback("")}>
+                    {feedback}
+                </Alert>
+            </Snackbar>
 
             {/* Expedientes */}
             <Section title={`Expedientes (${solicitud.expedientes.length})`}>
@@ -252,12 +313,21 @@ function DetalleContenido({ solicitud }: { solicitud: Solicitud }) {
     );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+type SectionProps = {
+    title: string;
+    action?: ReactNode;
+    children: ReactNode;
+};
+
+function Section({ title, action, children }: SectionProps) {
     return (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3 }}>
-            <Typography variant="h6" component="h2" sx={{ fontSize: "1rem", fontWeight: 700, mb: 2 }}>
-                {title}
-            </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 2 }}>
+                <Typography variant="h6" component="h2" sx={{ fontSize: "1rem", fontWeight: 700 }}>
+                    {title}
+                </Typography>
+                {action}
+            </Box>
             {children}
         </Paper>
     );
