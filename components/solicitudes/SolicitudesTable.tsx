@@ -84,7 +84,7 @@ export default function SolicitudesTable({ solicitudes }: SolicitudesTableProps)
                             </TableCell>
 
                             <TableCell sx={BODY_CELL_SX}>
-                                {formatFecha(solicitud.fecha)}
+                                {formatFecha(solicitud.fecha_inicio)}
                             </TableCell>
 
                             <TableCell sx={BODY_CELL_SX}>
