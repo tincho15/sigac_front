@@ -1,5 +1,4 @@
 import UserList from "@/components/usuarios/UserList";
-import MainLayout from "@/components/layout/MainLayout";
 import RoleGuard from "@/components/auth/RoleGuard";
 import { ROLES } from "@/utils/constants";
 

@@ -29,7 +29,6 @@ const EXPEDIENTE_FIELDS: {
     numeric?: boolean;
 }[] = [
     { field: "iue", label: "IUE", placeholder: "2-12345/2024" },
-    { field: "numero", label: "Número", placeholder: "Número de expediente" },
     { field: "ficha", label: "Ficha", placeholder: "Ficha" },
     { field: "nro_archivo", label: "Nro. de archivo", placeholder: "Número de archivo" },
     // TODO: reemplazar por un selector cuando el gateway exponga el catálogo de juzgados
@@ -40,7 +39,6 @@ const EXPEDIENTE_FIELDS: {
 function describeExpediente(expediente: ExpedienteFormData) {
     const partes = [
         expediente.iue.trim() && `IUE ${expediente.iue.trim()}`,
-        expediente.numero.trim() && `Nº ${expediente.numero.trim()}`,
         expediente.ficha.trim() && `Ficha ${expediente.ficha.trim()}`,
         expediente.nro_archivo.trim() && `Archivo ${expediente.nro_archivo.trim()}`,
         expediente.id_juzgado.trim() && `Juzgado ${expediente.id_juzgado.trim()}`,
@@ -154,7 +152,7 @@ function ExpedienteAccordion({
                         gridTemplateColumns: {
                             xs: "1fr",
                             sm: "1fr 1fr",
-                            md: "repeat(5, 1fr)",
+                            md: "repeat(4, 1fr)",
                         },
                         gap: 2,
                     }}
