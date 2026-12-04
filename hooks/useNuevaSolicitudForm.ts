@@ -12,7 +12,6 @@ export type ExpedienteFormData = {
     // Identificador local de la fila (no se envía al backend)
     key: number;
     iue: string;
-    numero: string;
     ficha: string;
     nro_archivo: string;
     id_juzgado: string;
@@ -52,7 +51,6 @@ function emptyExpediente(): ExpedienteFormData {
     return {
         key: nextKey++,
         iue: "",
-        numero: "",
         ficha: "",
         nro_archivo: "",
         id_juzgado: "",
@@ -75,7 +73,7 @@ function validateExpediente(expediente: ExpedienteFormData): ExpedienteErrors {
         errors.iue = "Formato sede-numero/año (p. ej. 2-12345/2024)";
     }
 
-    for (const field of ["numero", "ficha", "nro_archivo"] as const) {
+    for (const field of ["ficha", "nro_archivo"] as const) {
         if (expediente[field].trim().length > EXPEDIENTE_CAMPO_MAX_LENGTH) {
             errors[field] = `Hasta ${EXPEDIENTE_CAMPO_MAX_LENGTH} caracteres`;
         }
@@ -83,12 +81,11 @@ function validateExpediente(expediente: ExpedienteFormData): ExpedienteErrors {
 
     if (
         !iue &&
-        !expediente.numero.trim() &&
         !expediente.ficha.trim() &&
         !expediente.nro_archivo.trim()
     ) {
         errors.identificador =
-            "Indique al menos uno de: IUE, número, ficha o número de archivo";
+            "Indique al menos uno de: IUE, ficha o número de archivo";
     }
 
     const juzgado = Number(expediente.id_juzgado);
@@ -108,7 +105,6 @@ function validateExpediente(expediente: ExpedienteFormData): ExpedienteErrors {
 function toNuevoExpediente(expediente: ExpedienteFormData): NuevoExpediente {
     return {
         iue: optional(expediente.iue.replace(/\s+/g, "")),
-        numero: optional(expediente.numero),
         ficha: optional(expediente.ficha),
         nro_archivo: optional(expediente.nro_archivo),
         id_juzgado: Number(expediente.id_juzgado),

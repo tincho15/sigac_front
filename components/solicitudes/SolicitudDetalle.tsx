@@ -107,7 +107,11 @@ function DetalleContenido({ solicitud }: { solicitud: Solicitud }) {
                     <InfoGrid>
                         <InfoItem label="Tipo" value={solicitud.tipo.nombre} />
                         <InfoItem label="Origen" value={solicitud.origen} />
-                        <InfoItem label="Fecha" value={formatDate(solicitud.fecha)} />
+                        <InfoItem label="Fecha de inicio" value={formatDate(solicitud.fecha_inicio)} />
+                        <InfoItem
+                            label="Fecha de finalización"
+                            value={solicitud.fecha_fin ? formatDate(solicitud.fecha_fin) : "En curso"}
+                        />
                         <InfoItem label="Creada por" value={formatUsuario(solicitud.usuario)} />
                     </InfoGrid>
 
@@ -150,21 +154,17 @@ function DetalleContenido({ solicitud }: { solicitud: Solicitud }) {
                             <TableHead>
                                 <TableRow>
                                     <TableCell>IUE</TableCell>
-                                    <TableCell>Número</TableCell>
                                     <TableCell>Ficha</TableCell>
                                     <TableCell>Nº archivo</TableCell>
                                     <TableCell>Juzgado</TableCell>
                                     <TableCell>Ubicación</TableCell>
-                                    <TableCell>Estado</TableCell>
-                                    <TableCell>Inicio</TableCell>
-                                    <TableCell>Fin</TableCell>
+                                    <TableCell>Observaciones</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {solicitud.expedientes.map((exp) => (
                                     <TableRow key={exp.id_expediente}>
                                         <TableCell>{orDash(exp.iue)}</TableCell>
-                                        <TableCell>{orDash(exp.numero)}</TableCell>
                                         <TableCell>{orDash(exp.ficha)}</TableCell>
                                         <TableCell>{orDash(exp.nro_archivo)}</TableCell>
                                         <TableCell>{exp.juzgado.numero} - {exp.juzgado.nombre}</TableCell>
@@ -173,9 +173,9 @@ function DetalleContenido({ solicitud }: { solicitud: Solicitud }) {
                                                 ? `Piso ${exp.ubicacion.piso} · Est. ${exp.ubicacion.nro_estanteria} · ${exp.ubicacion.anio}`
                                                 : "—"}
                                         </TableCell>
-                                        <TableCell><EstadoChip nombre={exp.estado.nombre} /></TableCell>
-                                        <TableCell>{formatDate(exp.fecha_inicio)}</TableCell>
-                                        <TableCell>{formatDate(exp.fecha_fin)}</TableCell>
+                                        <TableCell sx={{ whiteSpace: "pre-wrap", maxWidth: 320 }}>
+                                            {orDash(exp.observaciones)}
+                                        </TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

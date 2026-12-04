@@ -2,7 +2,9 @@ import type { SolicitudDetalle } from "@/types/solicitud";
 
 export type Solicitud = {
     id_solicitud: number;
-    fecha: string;
+    fecha_inicio: string;
+    // null mientras la solicitud no se finalice
+    fecha_fin: string | null;
     origen: string;
     tipo: {
         id_tipo: number;
@@ -151,7 +153,6 @@ export async function getSolicitudDetalle(id: string): Promise<SolicitudDetalle>
 // existe uno con el mismo IUE (y datos coincidentes) o lo registra si es nuevo.
 export type NuevoExpediente = {
     iue?: string;
-    numero?: string;
     ficha?: string;
     nro_archivo?: string;
     id_juzgado: number;
@@ -167,7 +168,8 @@ export type NuevaSolicitud = {
 
 export type SolicitudCreada = {
     id_solicitud: number;
-    fecha: string;
+    fecha_inicio: string;
+    fecha_fin: string | null;
     origen: string;
     observaciones: string | null;
     tipo: { id_tipo: number; nombre: string };

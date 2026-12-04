@@ -31,10 +31,10 @@ export default function useSolicitudes() {
         logoutRef.current = logout;
     }, [logout]);
 
+    // El estado "loading" lo fijan la carga inicial (valor por defecto) y las
+    // acciones que piden otra consulta (cambio de pagina y reintento), no el efecto.
     useEffect(() => {
         let active = true;
-
-        setStatus("loading");
 
         getSolicitudes(page, PAGE_SIZE)
             .then((data) => {
@@ -91,15 +91,19 @@ export default function useSolicitudes() {
         []
     );
 
+    // Solo se marca "loading" si la pagina cambia: si no, el efecto no vuelve
+    // a ejecutarse y la vista quedaria cargando indefinidamente.
     const nextPage = useCallback(() => {
-        setPage((current) =>
-            Math.min(current + 1, totalPages)
-        );
-    }, [totalPages]);
+        if (page >= totalPages) return;
+        setStatus("loading");
+        setPage(page + 1);
+    }, [page, totalPages]);
 
     const previousPage = useCallback(() => {
-        setPage((current) => Math.max(current - 1, 1));
-    }, []);
+        if (page <= 1) return;
+        setStatus("loading");
+        setPage(page - 1);
+    }, [page]);
 
     return {
         status,
