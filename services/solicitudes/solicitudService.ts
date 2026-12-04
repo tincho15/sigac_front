@@ -111,6 +111,57 @@ export async function getSolicitudDetalle(id: string): Promise<SolicitudDetalle>
     return data;
 }
 
+// Expediente ya vinculado en la edición. Además de las observaciones del vínculo,
+// se envían solo los datos del expediente que cambiaron (null borra un identificador).
+// La corrección se aplica al expediente en todas las solicitudes que lo incluyen.
+export type ExpedienteEditado = {
+    id_expediente: number;
+    observaciones?: string;
+    iue?: string | null;
+    ficha?: string | null;
+    nro_archivo?: string | null;
+    id_juzgado?: number;
+};
+
+// Edición de una solicitud (CU-11): solo se envían los campos que cambiaron.
+// expedientes, si se envía, es la lista completa: los que no estén se desvinculan.
+export type SolicitudEditada = {
+    id_tipo?: number;
+    origen?: string;
+    observaciones?: string | null;
+    expedientes?: (ExpedienteEditado | NuevoExpediente)[];
+};
+
+export async function updateSolicitud(
+    id: number,
+    cambios: SolicitudEditada
+): Promise<SolicitudDetalle> {
+    const response = await fetch(`/api/solicitudes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cambios),
+    });
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: (SolicitudDetalle & ErrorResponse) | ErrorResponse | null = await response
+        .json()
+        .catch(() => null);
+
+    if (!response.ok || !data || !("id_solicitud" in data)) {
+        const message = data?.errors?.join(". ")
+            || data?.message
+            || data?.error
+            || "No se pudieron guardar los cambios.";
+
+        throw new SolicitudServiceError(message, response.ok ? 502 : response.status);
+    }
+
+    return data;
+}
+
 // Expediente indicado por sus datos. El backend reutiliza el expediente si ya
 // existe uno con el mismo IUE (y datos coincidentes) o lo registra si es nuevo.
 export type NuevoExpediente = {
