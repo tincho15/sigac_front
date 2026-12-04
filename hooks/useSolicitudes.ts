@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthContext";
 import {
     getSolicitudes,
+    updateEstadoSolicitud,
     SessionExpiredError,
     type Solicitud,
 } from "@/services/solicitudes/solicitudService";
@@ -65,6 +66,35 @@ export default function useSolicitudes() {
         setAttempt((current) => current + 1);
     }, []);
 
+    // Cambia el estado de una solicitud y actualiza la fila sin recargar el listado.
+    // Si falla, el listado queda como estaba y el error se propaga a quien llama.
+    const updateEstado = useCallback(
+        async (idSolicitud: number, idEstado: number) => {
+            try {
+                const actualizada = await updateEstadoSolicitud(idSolicitud, idEstado);
+
+                setSolicitudes((current) =>
+                    current.map((solicitud) =>
+                        solicitud.id_solicitud === actualizada.id_solicitud
+                            ? {
+                                  ...solicitud,
+                                  estado: actualizada.estado,
+                                  fecha_fin: actualizada.fecha_fin,
+                              }
+                            : solicitud
+                    )
+                );
+            } catch (error) {
+                if (error instanceof SessionExpiredError) {
+                    void logoutRef.current();
+                }
+
+                throw error;
+            }
+        },
+        []
+    );
+
     // Solo se marca "loading" si la pagina cambia: si no, el efecto no vuelve
     // a ejecutarse y la vista quedaria cargando indefinidamente.
     const nextPage = useCallback(() => {
@@ -89,5 +119,6 @@ export default function useSolicitudes() {
         nextPage,
         previousPage,
         retry,
+        updateEstado,
     };
 }
