@@ -20,7 +20,7 @@ import type {
     ExpedienteErrors,
     ExpedienteField,
     ExpedienteFormData,
-} from "@/hooks/useNuevaSolicitudForm";
+} from "@/lib/solicitudes/solicitudForm";
 
 const EXPEDIENTE_FIELDS: {
     field: ExpedienteField;
@@ -177,6 +177,17 @@ function ExpedienteAccordion({
                         </FormField>
                     ))}
                 </Box>
+
+                {/* Expediente ya registrado (edición): sus datos son compartidos */}
+                {expediente.id_expediente !== undefined && (
+                    <Typography sx={{ color: "#64748B", fontSize: "0.8rem", px: 1 }}>
+                        {expediente.ubicacion
+                            ? `Ubicación: ${expediente.ubicacion}. `
+                            : ""}
+                        Los cambios en IUE, ficha, número de archivo o juzgado se aplican
+                        al expediente en todas las solicitudes que lo incluyen.
+                    </Typography>
+                )}
 
                 {errors?.identificador && (
                     <Typography sx={{ color: "#D32F2F", fontSize: "0.8rem", px: 1 }}>
