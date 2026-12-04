@@ -92,6 +92,8 @@ export async function getSolicitudes(
 
 export type EstadoActualizado = {
     id_solicitud: number;
+    // Fecha de cierre: se registra al pasar a Finalizada o Cancelada y vuelve a null en otro estado
+    fecha_fin: string | null;
     estado: {
         id_estado: number;
         nombre: string;

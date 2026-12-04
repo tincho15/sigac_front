@@ -76,7 +76,11 @@ export default function useSolicitudes() {
                 setSolicitudes((current) =>
                     current.map((solicitud) =>
                         solicitud.id_solicitud === actualizada.id_solicitud
-                            ? { ...solicitud, estado: actualizada.estado }
+                            ? {
+                                  ...solicitud,
+                                  estado: actualizada.estado,
+                                  fecha_fin: actualizada.fecha_fin,
+                              }
                             : solicitud
                     )
                 );

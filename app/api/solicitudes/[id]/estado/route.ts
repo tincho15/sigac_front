@@ -4,7 +4,7 @@ import { proxyToBackend } from "@/lib/backendProxy";
 // Mismo criterio que el validador del backend: entero positivo sin ceros a la izquierda
 const ID_PATTERN = /^[1-9]\d{0,9}$/;
 
-// Cambiar el estado de una solicitud (y el de sus expedientes).
+// Cambiar el estado de una solicitud (los expedientes no se modifican).
 // El administrador puede con cualquiera; el funcionario, solo con las asignadas.
 export async function PATCH(
     request: NextRequest,
