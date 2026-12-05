@@ -33,7 +33,6 @@ export type AsignacionActual = {
 export type ExpedienteSolicitud = {
     id_expediente: number;
     iue: string | null;
-    numero: string | null;
     ficha: string | null;
     nro_archivo: string | null;
     juzgado: {
@@ -47,11 +46,8 @@ export type ExpedienteSolicitud = {
         nro_estanteria: string;
         anio: string;
     } | null;
-    // Datos de la relación solicitud-expediente
-    estado: EstadoSolicitud;
+    // Dato de la relación solicitud-expediente
     observaciones: string | null;
-    fecha_inicio: string;
-    fecha_fin: string | null;
 };
 
 export type DocumentoSolicitud = {
@@ -72,7 +68,9 @@ export type HistorialSolicitud = {
 
 export type SolicitudDetalle = {
     id_solicitud: number;
-    fecha: string;
+    fecha_inicio: string;
+    // null mientras la solicitud no se finalice
+    fecha_fin: string | null;
     origen: string;
     observaciones: string | null;
     tipo: TipoSolicitud;

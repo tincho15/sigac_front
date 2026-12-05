@@ -30,6 +30,8 @@ export default function useSolicitudes() {
         logoutRef.current = logout;
     }, [logout]);
 
+    // El estado "loading" lo fijan la carga inicial (valor por defecto) y las
+    // acciones que piden otra consulta (cambio de pagina y reintento), no el efecto.
     useEffect(() => {
         // El paso a "loading" lo hacen los handlers que disparan la consulta
         // (goToPage y retry); el estado inicial ya es "loading".
