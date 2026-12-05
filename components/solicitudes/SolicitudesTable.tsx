@@ -41,9 +41,11 @@ function formatExpedientes(cantidad: number) {
 
 type SolicitudesTableProps = {
     solicitudes: Solicitud[];
+    // Solo el administrador asigna solicitudes; si no se indica, no se muestra la acción
+    onAssign?: (solicitud: Solicitud) => void;
 };
 
-export default function SolicitudesTable({ solicitudes }: SolicitudesTableProps) {
+export default function SolicitudesTable({ solicitudes, onAssign }: SolicitudesTableProps) {
     return (
         <TableContainer>
             <Table aria-label="Listado de solicitudes">
@@ -112,7 +114,17 @@ export default function SolicitudesTable({ solicitudes }: SolicitudesTableProps)
                                 )}
                             </TableCell>
 
-                            <TableCell sx={BODY_CELL_SX} align="right">
+                            <TableCell sx={{ ...BODY_CELL_SX, whiteSpace: "nowrap" }} align="right">
+                                {onAssign && (
+                                    <Button
+                                        size="small"
+                                        onClick={() => onAssign(solicitud)}
+                                        sx={{ color: "#24476A", fontWeight: 600 }}
+                                    >
+                                        {solicitud.asignado ? "Reasignar" : "Asignar"}
+                                    </Button>
+                                )}
+
                                 <Button
                                     component={Link}
                                     href={`/solicitudes/${solicitud.id_solicitud}`}
