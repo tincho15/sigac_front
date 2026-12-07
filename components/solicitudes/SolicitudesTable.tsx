@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import {
     Button,
@@ -9,7 +12,7 @@ import {
     TableRow,
     Typography,
 } from "@mui/material";
-import EstadoChip from "@/components/solicitudes/EstadoChip";
+import EstadoEditor from "@/components/solicitudes/EstadoEditor";
 import type { Solicitud } from "@/services/solicitudes/solicitudService";
 
 const HEADER_CELL_SX = {
@@ -41,11 +44,28 @@ function formatExpedientes(cantidad: number) {
 
 type SolicitudesTableProps = {
     solicitudes: Solicitud[];
+    // Guarda el nuevo estado de una solicitud. Debe resolver al terminar, con éxito o no.
+    onUpdateEstado: (idSolicitud: number, idEstado: number) => Promise<void>;
     // Solo el administrador asigna solicitudes; si no se indica, no se muestra la acción
     onAssign?: (solicitud: Solicitud) => void;
 };
 
-export default function SolicitudesTable({ solicitudes, onAssign }: SolicitudesTableProps) {
+export default function SolicitudesTable({
+    solicitudes,
+    onUpdateEstado,
+    onAssign,
+}: SolicitudesTableProps) {
+    // Solo una fila puede estar editando su estado a la vez
+    const [editingId, setEditingId] = useState<number | null>(null);
+
+    const handleConfirm = async (idSolicitud: number, idEstado: number) => {
+        try {
+            await onUpdateEstado(idSolicitud, idEstado);
+        } finally {
+            setEditingId(null);
+        }
+    };
+
     return (
         <TableContainer>
             <Table aria-label="Listado de solicitudes">
@@ -90,7 +110,15 @@ export default function SolicitudesTable({ solicitudes, onAssign }: SolicitudesT
                             </TableCell>
 
                             <TableCell sx={BODY_CELL_SX}>
-                                <EstadoChip nombre={solicitud.estado.nombre} />
+                                <EstadoEditor
+                                    estado={solicitud.estado}
+                                    editing={editingId === solicitud.id_solicitud}
+                                    onStartEdit={() => setEditingId(solicitud.id_solicitud)}
+                                    onCancel={() => setEditingId(null)}
+                                    onConfirm={(idEstado) =>
+                                        handleConfirm(solicitud.id_solicitud, idEstado)
+                                    }
+                                />
                             </TableCell>
 
                             <TableCell sx={BODY_CELL_SX}>

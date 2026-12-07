@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import {
     Alert,
@@ -20,10 +20,16 @@ import { useAuth } from "@/components/auth/AuthContext";
 import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDialog";
 import SolicitudesTable from "@/components/solicitudes/SolicitudesTable";
 import useSolicitudes from "@/hooks/useSolicitudes";
-import type { Solicitud } from "@/services/solicitudes/solicitudService";
+import {
+    SessionExpiredError,
+    type Solicitud,
+} from "@/services/solicitudes/solicitudService";
 import { ROLES } from "@/config/roles";
 // Formulario de alta (T-24). Solo el administrador ingresa solicitudes (CU-06).
 import { NEW_SOLICITUD_PATH } from "@/config/solicitudes";
+
+const UPDATE_ESTADO_ERROR =
+    "No se pudo actualizar el estado de la solicitud. Por favor, intente nuevamente";
 
 export default function SolicitudesList() {
     const { user } = useAuth();
@@ -37,6 +43,7 @@ export default function SolicitudesList() {
         nextPage,
         previousPage,
         retry,
+        updateEstado,
         updateAsignado,
     } = useSolicitudes();
 
@@ -47,6 +54,25 @@ export default function SolicitudesList() {
     // Solicitud seleccionada para asignar (null: diálogo cerrado)
     const [asignando, setAsignando] = useState<Solicitud | null>(null);
     const [feedback, setFeedback] = useState("");
+
+    // Mensaje de error del último cambio de estado (null = sin mensaje)
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    // Si el cambio falla se avisa al usuario y el listado conserva el estado anterior.
+    // Si sale bien no se muestra aviso: la fila ya refleja el nuevo estado.
+    const handleUpdateEstado = useCallback(
+        async (idSolicitud: number, idEstado: number) => {
+            try {
+                await updateEstado(idSolicitud, idEstado);
+            } catch (error) {
+                // Con la sesión vencida el hook ya inició el cierre de sesión
+                if (error instanceof SessionExpiredError) return;
+
+                setErrorMessage(UPDATE_ESTADO_ERROR);
+            }
+        },
+        [updateEstado]
+    );
 
     return (
         <Box sx={{ maxWidth: 1280, mx: "auto", py: { xs: 2, md: 4 } }}>
@@ -192,6 +218,7 @@ export default function SolicitudesList() {
                     <>
                         <SolicitudesTable
                             solicitudes={solicitudes}
+                            onUpdateEstado={handleUpdateEstado}
                             onAssign={canAssign ? setAsignando : undefined}
                         />
 
@@ -239,6 +266,7 @@ export default function SolicitudesList() {
                 />
             )}
 
+            {/* Aviso de asignación guardada */}
             <Snackbar
                 open={feedback !== ""}
                 autoHideDuration={4000}
@@ -248,6 +276,26 @@ export default function SolicitudesList() {
                 <Alert severity="success" variant="filled" onClose={() => setFeedback("")}>
                     {feedback}
                 </Alert>
+            </Snackbar>
+
+            {/* Error al cambiar el estado: la fila conserva el estado anterior */}
+            <Snackbar
+                open={errorMessage !== null}
+                autoHideDuration={5000}
+                onClose={(_, reason) => {
+                    if (reason !== "clickaway") setErrorMessage(null);
+                }}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                {errorMessage ? (
+                    <Alert
+                        severity="error"
+                        variant="filled"
+                        onClose={() => setErrorMessage(null)}
+                    >
+                        {errorMessage}
+                    </Alert>
+                ) : undefined}
             </Snackbar>
         </Box>
     );
