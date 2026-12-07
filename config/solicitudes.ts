@@ -20,3 +20,10 @@ export const IUE_PATTERN = /^\d{1,4}-\d{1,8}\/\d{4}$/;
 
 export const SOLICITUDES_PATH = "/solicitudes";
 export const NEW_SOLICITUD_PATH = "/solicitudes/nueva";
+
+export const solicitudPath = (id: number | string) => `${SOLICITUDES_PATH}/${id}`;
+export const editSolicitudPath = (id: number | string) => `${solicitudPath(id)}/editar`;
+
+// Las solicitudes en estos estados no se pueden editar (el backend responde 409):
+// para corregirlas primero hay que reabrirlas cambiando su estado
+export const ESTADOS_FINALES = ["Finalizada", "Cancelada"];
