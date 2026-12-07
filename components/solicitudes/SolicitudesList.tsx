@@ -17,9 +17,13 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import { useAuth } from "@/components/auth/AuthContext";
+import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDialog";
 import SolicitudesTable from "@/components/solicitudes/SolicitudesTable";
 import useSolicitudes from "@/hooks/useSolicitudes";
-import { SessionExpiredError } from "@/services/solicitudes/solicitudService";
+import {
+    SessionExpiredError,
+    type Solicitud,
+} from "@/services/solicitudes/solicitudService";
 import { ROLES } from "@/config/roles";
 // Formulario de alta (T-24). Solo el administrador ingresa solicitudes (CU-06).
 import { NEW_SOLICITUD_PATH } from "@/config/solicitudes";
@@ -40,7 +44,16 @@ export default function SolicitudesList() {
         previousPage,
         retry,
         updateEstado,
+        updateAsignado,
     } = useSolicitudes();
+
+    const isAdmin = user?.rol.nombre === ROLES.ADMINISTRADOR;
+    const canCreate = isAdmin;
+    const canAssign = isAdmin;
+
+    // Solicitud seleccionada para asignar (null: diálogo cerrado)
+    const [asignando, setAsignando] = useState<Solicitud | null>(null);
+    const [feedback, setFeedback] = useState("");
 
     // Mensaje de error del último cambio de estado (null = sin mensaje)
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -60,8 +73,6 @@ export default function SolicitudesList() {
         },
         [updateEstado]
     );
-
-    const canCreate = user?.rol.nombre === ROLES.ADMINISTRADOR;
 
     return (
         <Box sx={{ maxWidth: 1280, mx: "auto", py: { xs: 2, md: 4 } }}>
@@ -208,6 +219,7 @@ export default function SolicitudesList() {
                         <SolicitudesTable
                             solicitudes={solicitudes}
                             onUpdateEstado={handleUpdateEstado}
+                            onAssign={canAssign ? setAsignando : undefined}
                         />
 
                         <TablePagination
@@ -239,6 +251,34 @@ export default function SolicitudesList() {
                 )}
             </Paper>
 
+            {asignando && (
+                <AsignarSolicitudDialog
+                    idSolicitud={asignando.id_solicitud}
+                    asignadoActual={asignando.asignado}
+                    onClose={() => setAsignando(null)}
+                    onAssigned={(asignacion) => {
+                        updateAsignado(asignacion.id_solicitud, asignacion.asignado);
+                        setFeedback(
+                            `Solicitud #${asignacion.id_solicitud} asignada a ${asignacion.asignado.nombre}.`
+                        );
+                        setAsignando(null);
+                    }}
+                />
+            )}
+
+            {/* Aviso de asignación guardada */}
+            <Snackbar
+                open={feedback !== ""}
+                autoHideDuration={4000}
+                onClose={() => setFeedback("")}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                <Alert severity="success" variant="filled" onClose={() => setFeedback("")}>
+                    {feedback}
+                </Alert>
+            </Snackbar>
+
+            {/* Error al cambiar el estado: la fila conserva el estado anterior */}
             <Snackbar
                 open={errorMessage !== null}
                 autoHideDuration={5000}

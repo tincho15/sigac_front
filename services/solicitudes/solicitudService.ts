@@ -151,6 +151,44 @@ export async function getSolicitudDetalle(id: string): Promise<SolicitudDetalle>
     return data;
 }
 
+// Respuesta de POST /solicitudes/:id/asignaciones (Backend/src/dtos/asignacion.dto.js)
+export type AsignacionCreada = {
+    id_asignacion: number;
+    id_solicitud: number;
+    fecha_asignacion: string;
+    asignado: { id_usuario: number; nombre: string };
+};
+
+export async function asignarSolicitud(
+    id_solicitud: number,
+    id_asignado: number
+): Promise<AsignacionCreada> {
+    const response = await fetch(`/api/solicitudes/${id_solicitud}/asignaciones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_asignado }),
+    });
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: ({ asignacion?: AsignacionCreada } & ErrorResponse) | null = await response
+        .json()
+        .catch(() => null);
+
+    if (!response.ok || !data?.asignacion) {
+        const message = data?.errors?.join(". ")
+            || data?.message
+            || data?.error
+            || "No se pudo asignar la solicitud.";
+
+        throw new SolicitudServiceError(message, response.ok ? 502 : response.status);
+    }
+
+    return data.asignacion;
+}
+
 // Expediente indicado por sus datos. El backend reutiliza el expediente si ya
 // existe uno con el mismo IUE (y datos coincidentes) o lo registra si es nuevo.
 export type NuevoExpediente = {

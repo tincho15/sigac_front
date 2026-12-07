@@ -34,6 +34,8 @@ export default function useSolicitudes() {
     // El estado "loading" lo fijan la carga inicial (valor por defecto) y las
     // acciones que piden otra consulta (cambio de pagina y reintento), no el efecto.
     useEffect(() => {
+        // El paso a "loading" lo hacen los handlers que disparan la consulta
+        // (goToPage y retry); el estado inicial ya es "loading".
         let active = true;
 
         getSolicitudes(page, PAGE_SIZE)
@@ -95,19 +97,36 @@ export default function useSolicitudes() {
         []
     );
 
-    // Solo se marca "loading" si la pagina cambia: si no, el efecto no vuelve
-    // a ejecutarse y la vista quedaria cargando indefinidamente.
-    const nextPage = useCallback(() => {
-        if (page >= totalPages) return;
-        setStatus("loading");
-        setPage(page + 1);
-    }, [page, totalPages]);
+    // Solo pasa a "loading" si la página cambia: si no, el efecto no se vuelve
+    // a ejecutar y el spinner quedaría visible indefinidamente.
+    const goToPage = useCallback(
+        (target: number) => {
+            const nueva = Math.min(Math.max(target, 1), Math.max(totalPages, 1));
+            if (nueva === page) return;
 
-    const previousPage = useCallback(() => {
-        if (page <= 1) return;
-        setStatus("loading");
-        setPage(page - 1);
-    }, [page]);
+            setStatus("loading");
+            setPage(nueva);
+        },
+        [page, totalPages]
+    );
+
+    const nextPage = useCallback(() => goToPage(page + 1), [goToPage, page]);
+
+    const previousPage = useCallback(() => goToPage(page - 1), [goToPage, page]);
+
+    // Refleja una asignación recién guardada sin volver a pedir la página
+    const updateAsignado = useCallback(
+        (id_solicitud: number, asignado: Solicitud["asignado"]) => {
+            setSolicitudes((current) =>
+                current.map((solicitud) =>
+                    solicitud.id_solicitud === id_solicitud
+                        ? { ...solicitud, asignado }
+                        : solicitud
+                )
+            );
+        },
+        []
+    );
 
     return {
         status,
@@ -120,5 +139,6 @@ export default function useSolicitudes() {
         previousPage,
         retry,
         updateEstado,
+        updateAsignado,
     };
 }

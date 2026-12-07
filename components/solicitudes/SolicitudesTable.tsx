@@ -46,11 +46,14 @@ type SolicitudesTableProps = {
     solicitudes: Solicitud[];
     // Guarda el nuevo estado de una solicitud. Debe resolver al terminar, con éxito o no.
     onUpdateEstado: (idSolicitud: number, idEstado: number) => Promise<void>;
+    // Solo el administrador asigna solicitudes; si no se indica, no se muestra la acción
+    onAssign?: (solicitud: Solicitud) => void;
 };
 
 export default function SolicitudesTable({
     solicitudes,
     onUpdateEstado,
+    onAssign,
 }: SolicitudesTableProps) {
     // Solo una fila puede estar editando su estado a la vez
     const [editingId, setEditingId] = useState<number | null>(null);
@@ -139,7 +142,17 @@ export default function SolicitudesTable({
                                 )}
                             </TableCell>
 
-                            <TableCell sx={BODY_CELL_SX} align="right">
+                            <TableCell sx={{ ...BODY_CELL_SX, whiteSpace: "nowrap" }} align="right">
+                                {onAssign && (
+                                    <Button
+                                        size="small"
+                                        onClick={() => onAssign(solicitud)}
+                                        sx={{ color: "#24476A", fontWeight: 600 }}
+                                    >
+                                        {solicitud.asignado ? "Reasignar" : "Asignar"}
+                                    </Button>
+                                )}
+
                                 <Button
                                     component={Link}
                                     href={`/solicitudes/${solicitud.id_solicitud}`}
