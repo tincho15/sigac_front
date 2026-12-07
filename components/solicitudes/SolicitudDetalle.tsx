@@ -27,7 +27,7 @@ import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDia
 import EstadoChip from "@/components/solicitudes/EstadoChip";
 import { ROLES } from "@/config/roles";
 import useSolicitudDetalle from "@/hooks/useSolicitudDetalle";
-import { editSolicitudPath, ESTADOS_FINALES } from "@/config/solicitudes";
+import { editSolicitudPath } from "@/config/solicitudes";
 import type { SolicitudDetalle as Solicitud, UsuarioResumen } from "@/types/solicitud";
 
 const dateFormatter = new Intl.DateTimeFormat("es-UY", {
@@ -144,18 +144,17 @@ function DetalleContenido({ solicitud, canAssign, onAssigned }: DetalleContenido
                 </Typography>
                 <EstadoChip nombre={solicitud.estado.nombre} size="medium" />
 
-                {/* Las solicitudes finalizadas o canceladas no se editan (CU-11) */}
-                {!ESTADOS_FINALES.includes(solicitud.estado.nombre) && (
-                    <Button
-                        component={Link}
-                        href={editSolicitudPath(solicitud.id_solicitud)}
-                        variant="contained"
-                        startIcon={<EditRoundedIcon />}
-                        sx={{ ml: "auto", borderRadius: 3, boxShadow: "none" }}
-                    >
-                        Editar
-                    </Button>
-                )}
+                {/* Visible también en solicitudes cerradas: desde la edición se puede
+                    cambiar su estado (CU-10, 2.1) y, si se reabren, sus datos (CU-11) */}
+                <Button
+                    component={Link}
+                    href={editSolicitudPath(solicitud.id_solicitud)}
+                    variant="contained"
+                    startIcon={<EditRoundedIcon />}
+                    sx={{ ml: "auto", borderRadius: 3, boxShadow: "none" }}
+                >
+                    Editar
+                </Button>
             </Box>
 
             {/* Datos generales + asignación */}
