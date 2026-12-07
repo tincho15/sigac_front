@@ -20,3 +20,4 @@ export const IUE_PATTERN = /^\d{1,4}-\d{1,8}\/\d{4}$/;
 
 export const SOLICITUDES_PATH = "/solicitudes";
 export const NEW_SOLICITUD_PATH = "/solicitudes/nueva";
+export const METRICAS_PATH = "/metricas";
