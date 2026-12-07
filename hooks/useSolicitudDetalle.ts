@@ -70,5 +70,17 @@ export default function useSolicitudDetalle(id: string) {
 
     const reload = useCallback(() => load(), [load]);
 
-    return { solicitud, status, error, reload };
+    // Vuelve a pedir el detalle sin pasar por "loading" (p. ej. después de asignar).
+    // Si falla se conservan los datos actuales: la operación ya se guardó.
+    const refresh = useCallback(async () => {
+        try {
+            setSolicitud(await getSolicitudDetalle(id));
+        } catch (err) {
+            if (err instanceof SolicitudServiceError && err.status === 401) {
+                void logout();
+            }
+        }
+    }, [id, logout]);
+
+    return { solicitud, status, error, reload, refresh };
 }
