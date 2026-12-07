@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
     Alert,
     Box,
@@ -20,13 +20,14 @@ import {
     Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
-
 import { useAuth } from "@/components/auth/AuthContext";
 import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDialog";
 import EstadoChip from "@/components/solicitudes/EstadoChip";
 import { ROLES } from "@/config/roles";
 import useSolicitudDetalle from "@/hooks/useSolicitudDetalle";
+import { editSolicitudPath, ESTADOS_FINALES } from "@/config/solicitudes";
 import type { SolicitudDetalle as Solicitud, UsuarioResumen } from "@/types/solicitud";
 
 const dateFormatter = new Intl.DateTimeFormat("es-UY", {
@@ -49,6 +50,12 @@ export default function SolicitudDetalle() {
     const { solicitud, status, error, reload, refresh } = useSolicitudDetalle(id);
     const { user } = useAuth();
     const canAssign = user?.rol.nombre === ROLES.ADMINISTRADOR;
+
+    // La edición redirige acá con ?guardado=1 después de guardar los cambios
+    const router = useRouter();
+    const pathname = usePathname();
+    const guardado = useSearchParams().get("guardado") === "1";
+    const closeGuardado = () => router.replace(pathname);
 
     return (
         <Box sx={{ maxWidth: 1100, mx: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
@@ -99,6 +106,19 @@ export default function SolicitudDetalle() {
                     onAssigned={refresh}
                 />
             )}
+
+            <Snackbar
+                open={guardado}
+                autoHideDuration={5000}
+                onClose={(_, reason) => {
+                    if (reason !== "clickaway") closeGuardado();
+                }}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                <Alert severity="success" variant="filled" onClose={closeGuardado}>
+                    Cambios guardados
+                </Alert>
+            </Snackbar>
         </Box>
     );
 }
@@ -123,6 +143,19 @@ function DetalleContenido({ solicitud, canAssign, onAssigned }: DetalleContenido
                     Solicitud #{solicitud.id_solicitud}
                 </Typography>
                 <EstadoChip nombre={solicitud.estado.nombre} size="medium" />
+
+                {/* Las solicitudes finalizadas o canceladas no se editan (CU-11) */}
+                {!ESTADOS_FINALES.includes(solicitud.estado.nombre) && (
+                    <Button
+                        component={Link}
+                        href={editSolicitudPath(solicitud.id_solicitud)}
+                        variant="contained"
+                        startIcon={<EditRoundedIcon />}
+                        sx={{ ml: "auto", borderRadius: 3, boxShadow: "none" }}
+                    >
+                        Editar
+                    </Button>
+                )}
             </Box>
 
             {/* Datos generales + asignación */}
