@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState, type FormEvent } from "react";
-import { Box, Button, Paper, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Paper, TextField, Typography } from "@mui/material";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import Field from "@/components/solicitudes/FormField";
 import { IUE_PATTERN, SOLICITUD_LIMITS } from "@/config/solicitudes";
@@ -204,10 +204,11 @@ export default function SolicitudesFiltros({
                 </Box>
             </Box>
 
+            {/* Mismo estilo que los errores del login */}
             {errores.general && (
-                <Typography role="alert" sx={{ color: "#D32F2F", fontSize: "0.85rem", mt: 1.5, px: 1 }}>
+                <Alert severity="error" sx={{ mt: 2 }}>
                     {errores.general}
-                </Typography>
+                </Alert>
             )}
         </Paper>
     );
