@@ -55,14 +55,31 @@ export class SolicitudServiceError extends Error {
     }
 }
 
+// Filtros del listado (GET /solicitudes). Se combinan: la solicitud debe cumplir
+// todos. Los del expediente buscan solicitudes que contengan un expediente que
+// cumpla todos los enviados (CU-14).
+export type FiltrosSolicitudes = {
+    iue?: string;
+    nro_archivo?: string;
+    id_juzgado?: number;
+};
+
 export async function getSolicitudes(
     page = 1,
-    limit = 10
+    limit = 10,
+    filtros: FiltrosSolicitudes = {}
 ): Promise<SolicitudesResponse> {
     const params = new URLSearchParams({
         page: String(page),
         limit: String(limit),
     });
+
+    // Solo se envían los filtros con valor: el backend rechaza parámetros vacíos
+    for (const [clave, valor] of Object.entries(filtros)) {
+        if (valor !== undefined && valor !== "") {
+            params.set(clave, String(valor));
+        }
+    }
 
     const response = await fetch(`/api/solicitudes?${params.toString()}`, {
         method: "GET",
