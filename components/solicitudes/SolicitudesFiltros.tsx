@@ -1,59 +1,108 @@
 "use client";
 
 import { useLayoutEffect, useState, type FormEvent } from "react";
-import { Alert, Box, Button, Paper, TextField, Typography } from "@mui/material";
+import {
+    Alert,
+    Box,
+    Button,
+    MenuItem,
+    Paper,
+    TextField,
+    Typography,
+} from "@mui/material";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import Field from "@/components/solicitudes/FormField";
+import { ESTADOS_SOLICITUD } from "@/config/estados";
 import { IUE_PATTERN, SOLICITUD_LIMITS } from "@/config/solicitudes";
 import type { FiltrosSolicitudes } from "@/services/solicitudes/solicitudService";
 
 type Campos = {
+    id_solicitud: string;
     iue: string;
     nro_archivo: string;
     id_juzgado: string;
+    // Fechas tal como las devuelve el campo de fecha: YYYY-MM-DD o vacío
+    fecha_desde: string;
+    fecha_hasta: string;
+    estados: number[];
 };
+
+type CampoTexto = Exclude<keyof Campos, "estados">;
 
 type Errores = Partial<Record<keyof Campos | "general", string>>;
 
-const CAMPOS_VACIOS: Campos = { iue: "", nro_archivo: "", id_juzgado: "" };
+const CAMPOS_VACIOS: Campos = {
+    id_solicitud: "",
+    iue: "",
+    nro_archivo: "",
+    id_juzgado: "",
+    fecha_desde: "",
+    fecha_hasta: "",
+    estados: [],
+};
 
 // Mensaje del CU-14 (caso de error 3.1)
 const SIN_DATOS = "Debe completar los datos";
 
+const ID_PATTERN = /^[1-9]\d{0,9}$/;
+
 function validar(campos: Campos): Errores {
     const errores: Errores = {};
+    const idSolicitud = campos.id_solicitud.trim();
     const iue = campos.iue.replace(/\s+/g, "");
     const nroArchivo = campos.nro_archivo.trim();
     const juzgado = campos.id_juzgado.trim();
+    const { fecha_desde, fecha_hasta, estados } = campos;
 
-    if (!iue && !nroArchivo && !juzgado) {
+    if (
+        !idSolicitud && !iue && !nroArchivo && !juzgado &&
+        !fecha_desde && !fecha_hasta && estados.length === 0
+    ) {
         errores.general = SIN_DATOS;
         return errores;
     }
 
+    if (idSolicitud && !ID_PATTERN.test(idSolicitud)) {
+        errores.id_solicitud = "Debe ser un número entero positivo";
+    }
     if (iue && !IUE_PATTERN.test(iue)) {
         errores.iue = "Formato sede-numero/año (p. ej. 2-12345/2024)";
     }
     if (nroArchivo.length > SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH) {
         errores.nro_archivo = `Hasta ${SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH} caracteres`;
     }
-    if (juzgado && !/^[1-9]\d{0,9}$/.test(juzgado)) {
+    if (juzgado && !ID_PATTERN.test(juzgado)) {
         errores.id_juzgado = "Debe ser un número entero positivo";
+    }
+    // Las fechas YYYY-MM-DD se pueden comparar como texto
+    if (fecha_desde && fecha_hasta && fecha_hasta < fecha_desde) {
+        errores.fecha_hasta = "No puede ser anterior a la fecha desde";
     }
 
     return errores;
 }
 
 function toFiltros(campos: Campos): FiltrosSolicitudes {
+    const idSolicitud = campos.id_solicitud.trim();
     const iue = campos.iue.replace(/\s+/g, "");
     const nroArchivo = campos.nro_archivo.trim();
     const juzgado = campos.id_juzgado.trim();
 
     return {
+        ...(idSolicitud && { id_solicitud: Number(idSolicitud) }),
+        ...(campos.estados.length > 0 && { id_estado: campos.estados }),
+        ...(campos.fecha_desde && { fecha_desde: campos.fecha_desde }),
+        ...(campos.fecha_hasta && { fecha_hasta: campos.fecha_hasta }),
         ...(iue && { iue }),
         ...(nroArchivo && { nro_archivo: nroArchivo }),
         ...(juzgado && { id_juzgado: Number(juzgado) }),
     };
+}
+
+function nombresEstados(ids: number[]) {
+    return ESTADOS_SOLICITUD.filter((estado) => ids.includes(estado.id_estado))
+        .map((estado) => estado.nombre)
+        .join(", ");
 }
 
 type SolicitudesFiltrosProps = {
@@ -62,9 +111,10 @@ type SolicitudesFiltrosProps = {
     onLimpiar: () => void;
 };
 
-// Panel de filtros del listado de solicitudes. Por ahora incluye la búsqueda
-// por expediente (CU-14): IUE, número de archivo y juzgado, combinables.
-// Las solicitudes que puede ver cada usuario las sigue limitando el backend.
+// Panel de filtros del listado de solicitudes: número, estado y rango de fechas
+// (CU-17) y búsqueda por expediente (CU-14): IUE, número de archivo y juzgado.
+// Los filtros se combinan; las solicitudes que puede ver cada usuario las sigue
+// limitando el backend.
 export default function SolicitudesFiltros({
     disabled = false,
     onBuscar,
@@ -82,7 +132,7 @@ export default function SolicitudesFiltros({
         };
     }, []);
 
-    const handleChange = (campo: keyof Campos, valor: string) => {
+    const handleChange = <K extends keyof Campos>(campo: K, valor: Campos[K]) => {
         setCampos((prev) => ({ ...prev, [campo]: valor }));
         setErrores((prev) => ({ ...prev, [campo]: undefined, general: undefined }));
     };
@@ -103,6 +153,53 @@ export default function SolicitudesFiltros({
         setErrores({});
         onLimpiar();
     };
+
+    const textField = (
+        campo: CampoTexto,
+        label: string,
+        placeholder: string,
+        extra: { numeric?: boolean; maxLength?: number } = {}
+    ) => (
+        <Field label={label}>
+            <TextField
+                size="small"
+                fullWidth
+                disabled={disabled}
+                value={campos[campo]}
+                onChange={(e) => handleChange(campo, e.target.value)}
+                error={!!errores[campo]}
+                helperText={errores[campo]}
+                placeholder={placeholder}
+                slotProps={{
+                    htmlInput: extra.numeric
+                        ? { inputMode: "numeric", pattern: "[0-9]*" }
+                        : { maxLength: extra.maxLength },
+                }}
+            />
+        </Field>
+    );
+
+    const dateField = (campo: "fecha_desde" | "fecha_hasta", label: string) => (
+        <Field label={label}>
+            <TextField
+                type="date"
+                size="small"
+                fullWidth
+                disabled={disabled}
+                value={campos[campo]}
+                onChange={(e) => handleChange(campo, e.target.value)}
+                error={!!errores[campo]}
+                helperText={errores[campo]}
+                slotProps={{
+                    htmlInput: {
+                        // Ayuda a elegir un rango coherente desde el calendario
+                        ...(campo === "fecha_desde" && campos.fecha_hasta && { max: campos.fecha_hasta }),
+                        ...(campo === "fecha_hasta" && campos.fecha_desde && { min: campos.fecha_desde }),
+                    },
+                }}
+            />
+        </Field>
+    );
 
     return (
         <Paper
@@ -125,53 +222,56 @@ export default function SolicitudesFiltros({
             <Box
                 sx={{
                     display: "grid",
-                    gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr) auto" },
+                    gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" },
                     gap: 2,
                     alignItems: "start",
                 }}
             >
-                <Field label="IUE">
-                    <TextField
-                        size="small"
-                        fullWidth
-                        disabled={disabled}
-                        value={campos.iue}
-                        onChange={(e) => handleChange("iue", e.target.value)}
-                        error={!!errores.iue}
-                        helperText={errores.iue}
-                        placeholder="2-12345/2024"
-                    />
-                </Field>
-
-                <Field label="Nro. de archivo">
-                    <TextField
-                        size="small"
-                        fullWidth
-                        disabled={disabled}
-                        value={campos.nro_archivo}
-                        onChange={(e) => handleChange("nro_archivo", e.target.value)}
-                        error={!!errores.nro_archivo}
-                        helperText={errores.nro_archivo}
-                        placeholder="Número de archivo"
-                        slotProps={{
-                            htmlInput: { maxLength: SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH },
-                        }}
-                    />
-                </Field>
-
+                {textField("id_solicitud", "Nro. de solicitud", "Número", { numeric: true })}
+                {textField("iue", "IUE", "2-12345/2024")}
+                {textField("nro_archivo", "Nro. de archivo", "Número de archivo", {
+                    maxLength: SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH,
+                })}
                 {/* TODO: reemplazar por un selector cuando el gateway exponga el catálogo de juzgados */}
-                <Field label="Juzgado (ID)">
+                {textField("id_juzgado", "Juzgado (ID)", "ID del juzgado", { numeric: true })}
+
+                {dateField("fecha_desde", "Fecha desde")}
+                {dateField("fecha_hasta", "Fecha hasta")}
+
+                <Field label="Estado">
                     <TextField
+                        select
                         size="small"
                         fullWidth
                         disabled={disabled}
-                        value={campos.id_juzgado}
-                        onChange={(e) => handleChange("id_juzgado", e.target.value)}
-                        error={!!errores.id_juzgado}
-                        helperText={errores.id_juzgado}
-                        placeholder="ID del juzgado"
-                        slotProps={{ htmlInput: { inputMode: "numeric", pattern: "[0-9]*" } }}
-                    />
+                        value={campos.estados}
+                        onChange={(e) => {
+                            // Con selección múltiple MUI devuelve un array (o texto si se autocompleta)
+                            const valor = e.target.value as unknown as number[] | string;
+                            const ids = typeof valor === "string" ? valor.split(",") : valor;
+                            handleChange("estados", ids.map(Number));
+                        }}
+                        slotProps={{
+                            select: {
+                                multiple: true,
+                                displayEmpty: true,
+                                renderValue: (seleccionados) => {
+                                    const ids = seleccionados as number[];
+                                    return ids.length === 0 ? (
+                                        <span style={{ color: "#94A3B8" }}>Todos los estados</span>
+                                    ) : (
+                                        nombresEstados(ids)
+                                    );
+                                },
+                            },
+                        }}
+                    >
+                        {ESTADOS_SOLICITUD.map((estado) => (
+                            <MenuItem key={estado.id_estado} value={estado.id_estado}>
+                                {estado.nombre}
+                            </MenuItem>
+                        ))}
+                    </TextField>
                 </Field>
 
                 <Box
@@ -179,7 +279,7 @@ export default function SolicitudesFiltros({
                         display: "flex",
                         gap: 1.5,
                         alignSelf: { md: "end" },
-                        justifyContent: { xs: "flex-end", md: "flex-start" },
+                        justifyContent: "flex-end",
                         gridColumn: { sm: "1 / -1", md: "auto" },
                     }}
                 >
