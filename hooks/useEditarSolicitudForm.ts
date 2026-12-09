@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthContext";
-import { ESTADOS_FINALES, SOLICITUD_LIMITS } from "@/config/solicitudes";
+import { ESTADOS_SOLICITUD } from "@/config/estados";
+import { SOLICITUD_LIMITS } from "@/config/solicitudes";
+import {
+    datosEditables,
+    guardarEdicion,
+    type ErrorGuardado,
+} from "@/lib/solicitudes/editarSolicitud";
 import {
     EMPTY_ERRORS,
     EMPTY_FORM,
@@ -17,8 +23,8 @@ import {
 } from "@/lib/solicitudes/solicitudForm";
 import {
     getSolicitudDetalle,
-    SessionExpiredError,
     SolicitudServiceError,
+    updateEstadoSolicitud,
     updateSolicitud,
     type ExpedienteEditado,
     type SolicitudEditada,
@@ -28,7 +34,6 @@ import type { ExpedienteSolicitud, SolicitudDetalle } from "@/types/solicitud";
 export type EditarSolicitudStatus =
     | "loading"
     | "ready"
-    | "closed"
     | "invalid"
     | "not-found"
     | "forbidden"
@@ -37,9 +42,6 @@ export type EditarSolicitudStatus =
 // "saved": se guardaron los cambios; "unchanged": no había nada para guardar;
 // null: no se envió (datos inválidos) o el guardado falló
 export type SaveResult = "saved" | "unchanged" | null;
-
-// Mensaje del CU-11 (caso de error 7.1)
-export const SAVE_ERROR = "No se pudieron guardar los cambios. Por favor, intente nuevamente";
 
 function formatUbicacion(ubicacion: ExpedienteSolicitud["ubicacion"]) {
     return ubicacion
@@ -149,9 +151,19 @@ export default function useEditarSolicitudForm(id: string) {
     const [formData, setFormData] = useState<SolicitudFormData>(EMPTY_FORM);
     const [expedientes, setExpedientes] = useState<ExpedienteFormData[]>([]);
     const [expandedKey, setExpandedKey] = useState<number | null>(null);
+    // Estado elegido en el desplegable (CU-10, curso alternativo 2.1)
+    const [idEstado, setIdEstado] = useState<number | null>(null);
     const [errors, setErrors] = useState<FormErrors>(EMPTY_ERRORS);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [submitError, setSubmitError] = useState("");
+    const [submitError, setSubmitError] = useState<ErrorGuardado | null>(null);
+
+    // Las solicitudes cerradas solo permiten cambiar el estado; sus datos se
+    // habilitan si en esta edición se elige un estado abierto (se reabren)
+    const estadoElegido =
+        ESTADOS_SOLICITUD.find((estado) => estado.id_estado === idEstado)?.nombre
+        ?? original?.estado.nombre
+        ?? "";
+    const editables = original !== null && datosEditables(original.estado.nombre, estadoElegido);
 
     // Evita envíos duplicados por doble clic antes de que se re-renderice
     const submittingRef = useRef(false);
@@ -168,11 +180,10 @@ export default function useEditarSolicitudForm(id: string) {
                 setOriginal(solicitud);
                 setFormData(toFormData(solicitud));
                 setExpedientes(solicitud.expedientes.map(toExpedienteForm));
+                setIdEstado(solicitud.estado.id_estado);
                 setExpandedKey(null);
                 setErrors(EMPTY_ERRORS);
-                setStatus(
-                    ESTADOS_FINALES.includes(solicitud.estado.nombre) ? "closed" : "ready"
-                );
+                setStatus("ready");
             } catch (err) {
                 if (signal?.cancelled) return;
 
@@ -218,7 +229,7 @@ export default function useEditarSolicitudForm(id: string) {
             submittingRef.current = false;
             setStatus("loading");
             setIsSubmitting(false);
-            setSubmitError("");
+            setSubmitError(null);
             setErrors(EMPTY_ERRORS);
         };
     }, []);
@@ -285,62 +296,81 @@ export default function useEditarSolicitudForm(id: string) {
         });
     }, []);
 
+    const handleEstadoChange = useCallback((nuevo: number) => {
+        setIdEstado(nuevo);
+    }, []);
+
     const handleSubmit = async (): Promise<SaveResult> => {
-        if (submittingRef.current || !original) return null;
+        if (submittingRef.current || !original || idEstado === null) return null;
 
-        const formErrors = validateSolicitudForm(formData, expedientes);
-        setErrors(formErrors);
+        // Si los datos no se pueden editar, no cambiaron: no hace falta validarlos
+        let cambios: SolicitudEditada = {};
+        if (editables) {
+            const formErrors = validateSolicitudForm(formData, expedientes);
+            setErrors(formErrors);
 
-        if (!isFormValid(formErrors)) {
-            // Despliega el primer expediente con errores para que se vean sus campos
-            const firstInvalid = expedientes.find((item) => formErrors.expedientes[item.key]);
-            if (firstInvalid) {
-                setExpandedKey(firstInvalid.key);
+            if (!isFormValid(formErrors)) {
+                // Despliega el primer expediente con errores para que se vean sus campos
+                const firstInvalid = expedientes.find((item) => formErrors.expedientes[item.key]);
+                if (firstInvalid) {
+                    setExpandedKey(firstInvalid.key);
+                }
+                return null;
             }
-            return null;
+
+            cambios = buildCambios(original, formData, expedientes);
         }
 
-        const cambios = buildCambios(original, formData, expedientes);
-        if (Object.keys(cambios).length === 0) {
+        const cambiaEstado = idEstado !== original.estado.id_estado;
+        if (Object.keys(cambios).length === 0 && !cambiaEstado) {
             return "unchanged";
         }
 
         submittingRef.current = true;
         setIsSubmitting(true);
-        setSubmitError("");
+        setSubmitError(null);
 
-        try {
-            await updateSolicitud(original.id_solicitud, cambios);
+        const resultado = await guardarEdicion({
+            idSolicitud: original.id_solicitud,
+            estadoOriginal: original.estado.nombre,
+            cambios,
+            idEstado: cambiaEstado ? idEstado : undefined,
+            acciones: { updateSolicitud, updateEstado: updateEstadoSolicitud },
+        });
 
-            // isSubmitting queda en true hasta que la página redirige al detalle
-            return "saved";
-        } catch (error) {
-            // Se salió de la página mientras se guardaba
-            if (!submittingRef.current) return null;
+        // isSubmitting queda en true hasta que la página redirige al detalle
+        if (resultado.ok) return "saved";
 
-            submittingRef.current = false;
-            setIsSubmitting(false);
+        // Se salió de la página mientras se guardaba
+        if (!submittingRef.current) return null;
 
-            if (error instanceof SessionExpiredError) {
-                void logout();
-                return null;
-            }
+        submittingRef.current = false;
+        setIsSubmitting(false);
 
-            // Datos inválidos, sin permisos o solicitud cerrada (4xx): el mensaje
-            // del backend indica qué corregir. Error del servidor o de conexión:
-            // el mensaje del CU-11. En ambos casos no se guardó nada.
-            const httpStatus = error instanceof SolicitudServiceError ? error.status : 0;
-            setSubmitError(
-                httpStatus >= 400 && httpStatus < 500 && error instanceof Error
-                    ? error.message
-                    : SAVE_ERROR
-            );
+        // Lo que llegó a guardarse pasa a ser el punto de partida: si se
+        // reintenta, solo se envía lo que falta (y los expedientes nuevos ya
+        // quedan con su id, para no volver a crearlos)
+        if (resultado.datosGuardados) {
+            const guardada = resultado.datosGuardados;
+            setOriginal(guardada);
+            setFormData(toFormData(guardada));
+            setExpedientes(guardada.expedientes.map(toExpedienteForm));
+            setExpandedKey(null);
+        } else if (resultado.estadoGuardado) {
+            const { estado, fecha_fin } = resultado.estadoGuardado;
+            setOriginal((prev) => (prev ? { ...prev, estado, fecha_fin } : prev));
+        }
 
+        if (resultado.sessionExpired) {
+            void logout();
             return null;
         }
+
+        setSubmitError(resultado.error);
+        return null;
     };
 
-    const clearSubmitError = useCallback(() => setSubmitError(""), []);
+    const clearSubmitError = useCallback(() => setSubmitError(null), []);
     const reload = useCallback(() => load(), [load]);
 
     return {
@@ -350,10 +380,13 @@ export default function useEditarSolicitudForm(id: string) {
         formData,
         expedientes,
         expandedKey,
+        idEstado,
+        datosEditables: editables,
         errors,
         isSubmitting,
         submitError,
         handleChange,
+        handleEstadoChange,
         handleExpedienteChange,
         addExpediente,
         toggleExpediente,
