@@ -17,15 +17,27 @@ import {
 
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import AssignmentIcon from "@mui/icons-material/Assignment";
+import BarChartIcon from "@mui/icons-material/BarChart";
 import PeopleIcon from "@mui/icons-material/People";
 import LogoutIcon from "@mui/icons-material/Logout";
 import SecurityIcon from "@mui/icons-material/Security";
 
 import { useAuth } from "@/components/auth/AuthContext";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
+import { ROLES } from "@/config/roles";
+import { METRICAS_PATH } from "@/config/solicitudes";
 
-const navigationItems = [
+type NavigationItem = {
+    label: string;
+    path: string;
+    icon: typeof AssignmentIcon;
+    // Si se indica, el ítem solo se muestra a esos roles
+    roles?: readonly string[];
+};
+
+const navigationItems: NavigationItem[] = [
     { label: "Solicitudes", path: "/solicitudes", icon: AssignmentIcon },
+    { label: "Métricas", path: METRICAS_PATH, icon: BarChartIcon, roles: [ROLES.ADMINISTRADOR] },
     { label: "Usuarios", path: "/usuarios", icon: PeopleIcon },
     { label: "Seguridad", path: "/cuenta/seguridad", icon: SecurityIcon },
 ];
@@ -144,7 +156,9 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
                     gap: 1,
                 }}
             >
-                {navigationItems.map(({ label, path, icon: Icon }) => {
+                {navigationItems
+                    .filter(({ roles }) => !roles || (user && roles.includes(user.rol.nombre)))
+                    .map(({ label, path, icon: Icon }) => {
                     const isActive =
                         pathname === path || pathname.startsWith(`${path}/`);
 

@@ -45,7 +45,7 @@ export type SaveResult = "saved" | "unchanged" | null;
 
 function formatUbicacion(ubicacion: ExpedienteSolicitud["ubicacion"]) {
     return ubicacion
-        ? `piso ${ubicacion.piso}, estantería ${ubicacion.nro_estanteria}, año ${ubicacion.anio}`
+        ? `${ubicacion.localizacion ?? "sin localización"}, año ${ubicacion.anio}`
         : null;
 }
 

@@ -42,9 +42,11 @@ export type ExpedienteSolicitud = {
     };
     ubicacion: {
         id_ubicacion: number;
-        piso: string;
-        nro_estanteria: string;
-        anio: string;
+        // Texto de la planilla del archivo, p. ej. "SS.7.83"
+        localizacion: string | null;
+        anio: number;
+        materia: string | null;
+        observaciones: string | null;
     } | null;
     // Dato de la relación solicitud-expediente
     observaciones: string | null;

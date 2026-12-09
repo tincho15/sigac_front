@@ -1,4 +1,5 @@
 import type { SolicitudDetalle } from "@/types/solicitud";
+import type { Testigo } from "@/types/testigo";
 
 export type Solicitud = {
     id_solicitud: number;
@@ -151,6 +152,30 @@ export async function getSolicitudDetalle(id: string): Promise<SolicitudDetalle>
     return data;
 }
 
+// Genera los testigos de la solicitud (uno por expediente). El backend no guarda
+// nada: cada llamada los arma de nuevo con los datos actuales.
+export async function getTestigos(id: string): Promise<Testigo[]> {
+    const response = await fetch(`/api/solicitudes/${encodeURIComponent(id)}/testigos`, {
+        method: "GET",
+        cache: "no-store",
+    });
+
+    const data: ({ testigos?: Testigo[] } & ErrorResponse) | null = await response
+        .json()
+        .catch(() => null);
+
+    if (!response.ok || !Array.isArray(data?.testigos)) {
+        const message = data?.errors?.join(". ")
+            || data?.message
+            || data?.error
+            || "No se pudieron generar los testigos.";
+
+        throw new SolicitudServiceError(message, response.ok ? 502 : response.status);
+    }
+
+    return data.testigos;
+}
+
 // Expediente ya vinculado en la edición. Además de las observaciones del vínculo,
 // se envían solo los datos del expediente que cambiaron (null borra un identificador).
 // La corrección se aplica al expediente en todas las solicitudes que lo incluyen.
@@ -295,6 +320,67 @@ export async function createSolicitud(
             || "No se pudo registrar la solicitud.";
 
         throw new Error(errorMessage);
+    }
+
+    return data;
+}
+
+// Respuesta de GET /solicitudes/metricas (Backend/src/controllers/solicitud.controller.js)
+export type MetricaEstado = {
+    id_estado: number;
+    nombre: string;
+    cantidad: number;
+};
+
+export type MetricasSolicitudes = {
+    status: "success";
+    // Rango aplicado (YYYY-MM-DD); null si ese extremo quedó abierto
+    fecha_desde: string | null;
+    fecha_hasta: string | null;
+    total: number;
+    // Todos los estados del catálogo, también los que no tienen solicitudes
+    estados: MetricaEstado[];
+};
+
+// Rango de fechas de creación, ambos extremos opcionales e inclusivos (YYYY-MM-DD)
+export type MetricasFiltro = {
+    fecha_desde?: string;
+    fecha_hasta?: string;
+};
+
+export async function getMetricasSolicitudes(
+    { fecha_desde, fecha_hasta }: MetricasFiltro = {}
+): Promise<MetricasSolicitudes> {
+    const params = new URLSearchParams();
+    if (fecha_desde) params.set("fecha_desde", fecha_desde);
+    if (fecha_hasta) params.set("fecha_hasta", fecha_hasta);
+
+    const query = params.toString();
+
+    const response = await fetch(
+        `/api/solicitudes/metricas${query ? `?${query}` : ""}`,
+        { method: "GET", cache: "no-store" }
+    );
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: MetricasSolicitudes | ErrorResponse | null = await response
+        .json()
+        .catch(() => null);
+
+    if (!response.ok || data?.status !== "success" || !Array.isArray(data.estados)) {
+        // Una respuesta 2xx sin la forma esperada no trae mensaje de error
+        const failure: ErrorResponse | null =
+            data && data.status !== "success" ? data : null;
+
+        const message = failure?.errors?.join(". ")
+            || failure?.message
+            || failure?.error
+            || "No se pudieron obtener las métricas.";
+
+        throw new SolicitudServiceError(message, response.ok ? 502 : response.status);
     }
 
     return data;
