@@ -18,6 +18,7 @@ import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import { useAuth } from "@/components/auth/AuthContext";
 import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDialog";
+import SolicitudesFiltros from "@/components/solicitudes/SolicitudesFiltros";
 import SolicitudesTable from "@/components/solicitudes/SolicitudesTable";
 import useSolicitudes from "@/hooks/useSolicitudes";
 import {
@@ -43,6 +44,8 @@ export default function SolicitudesList() {
         nextPage,
         previousPage,
         retry,
+        hayFiltros,
+        aplicarFiltros,
         updateEstado,
         updateAsignado,
     } = useSolicitudes();
@@ -126,6 +129,13 @@ export default function SolicitudesList() {
                 )}
             </Box>
 
+            {/* Filtros (CU-14 y CU-17). Las solicitudes visibles las limita el backend */}
+            <SolicitudesFiltros
+                disabled={status === "loading"}
+                onBuscar={aplicarFiltros}
+                onLimpiar={() => aplicarFiltros({})}
+            />
+
             {/* Tarjeta con el listado */}
             <Paper
                 elevation={0}
@@ -174,7 +184,10 @@ export default function SolicitudesList() {
                         />
 
                         <Typography sx={{ color: "#263445", fontWeight: 600 }}>
-                            No se pudieron cargar las solicitudes
+                            {/* Con filtros, mensaje del CU-17 (caso de error 4.1) */}
+                            {hayFiltros
+                                ? "No se pudieron buscar las solicitudes. Por favor, intente nuevamente"
+                                : "No se pudieron cargar las solicitudes"}
                         </Typography>
 
                         <Button
@@ -209,7 +222,10 @@ export default function SolicitudesList() {
                         />
 
                         <Typography sx={{ color: "#64748B" }}>
-                            No hay solicitudes ingresadas para mostrar
+                            {/* Con filtros, mensaje del CU-14 (curso alternativo 5.1) */}
+                            {hayFiltros
+                                ? "No se encontraron solicitudes para los datos ingresados"
+                                : "No hay solicitudes ingresadas para mostrar"}
                         </Typography>
                     </Box>
                 )}

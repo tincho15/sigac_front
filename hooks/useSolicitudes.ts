@@ -1,10 +1,11 @@
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthContext";
 import {
     getSolicitudes,
     updateEstadoSolicitud,
     SessionExpiredError,
+    type FiltrosSolicitudes,
     type Solicitud,
 } from "@/services/solicitudes/solicitudService";
 
@@ -20,6 +21,8 @@ export default function useSolicitudes() {
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(0);
+    // Filtros aplicados (vacío: listado completo)
+    const [filtros, setFiltros] = useState<FiltrosSolicitudes>({});
 
     // Cada reintento incrementa el contador y vuelve a ejecutar la consulta.
     const [attempt, setAttempt] = useState(0);
@@ -38,7 +41,7 @@ export default function useSolicitudes() {
         // (goToPage y retry); el estado inicial ya es "loading".
         let active = true;
 
-        getSolicitudes(page, PAGE_SIZE)
+        getSolicitudes(page, PAGE_SIZE, filtros)
             .then((data) => {
                 if (!active) return;
 
@@ -61,12 +64,38 @@ export default function useSolicitudes() {
         return () => {
             active = false;
         };
-    }, [page, attempt]);
+    }, [page, attempt, filtros]);
 
     const retry = useCallback(() => {
         setStatus("loading");
         setAttempt((current) => current + 1);
     }, []);
+
+    // Con cacheComponents, Next.js no desmonta la página al navegar: la oculta y
+    // conserva su estado. Cada vez que se vuelve al listado (desde el menú, el
+    // detalle o tras dar de alta una solicitud) se muestra completo, así que los
+    // filtros se quitan al ocultarse. Al volver a mostrarse, el efecto de carga
+    // se ejecuta de nuevo con el listado sin filtrar.
+    useLayoutEffect(() => {
+        return () => {
+            setFiltros({});
+            setPage(1);
+            setStatus("loading");
+        };
+    }, []);
+
+    // Aplica nuevos filtros (o los quita con {}) y vuelve a la primera página.
+    // Siempre se crea un objeto nuevo, así la consulta se repite aunque los
+    // filtros sean los mismos (p. ej. al buscar otra vez).
+    const aplicarFiltros = useCallback((nuevos: FiltrosSolicitudes) => {
+        setStatus("loading");
+        setFiltros({ ...nuevos });
+        setPage(1);
+    }, []);
+
+    const hayFiltros = Object.values(filtros).some(
+        (valor) => valor !== undefined && valor !== ""
+    );
 
     // Cambia el estado de una solicitud y actualiza la fila sin recargar el listado.
     // Si falla, el listado queda como estaba y el error se propaga a quien llama.
@@ -138,6 +167,9 @@ export default function useSolicitudes() {
         nextPage,
         previousPage,
         retry,
+        filtros,
+        hayFiltros,
+        aplicarFiltros,
         updateEstado,
         updateAsignado,
     };
