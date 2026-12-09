@@ -1,4 +1,5 @@
 import type { SolicitudDetalle } from "@/types/solicitud";
+import type { Testigo } from "@/types/testigo";
 
 export type Solicitud = {
     id_solicitud: number;
@@ -149,6 +150,30 @@ export async function getSolicitudDetalle(id: string): Promise<SolicitudDetalle>
     }
 
     return data;
+}
+
+// Genera los testigos de la solicitud (uno por expediente). El backend no guarda
+// nada: cada llamada los arma de nuevo con los datos actuales.
+export async function getTestigos(id: string): Promise<Testigo[]> {
+    const response = await fetch(`/api/solicitudes/${encodeURIComponent(id)}/testigos`, {
+        method: "GET",
+        cache: "no-store",
+    });
+
+    const data: ({ testigos?: Testigo[] } & ErrorResponse) | null = await response
+        .json()
+        .catch(() => null);
+
+    if (!response.ok || !Array.isArray(data?.testigos)) {
+        const message = data?.errors?.join(". ")
+            || data?.message
+            || data?.error
+            || "No se pudieron generar los testigos.";
+
+        throw new SolicitudServiceError(message, response.ok ? 502 : response.status);
+    }
+
+    return data.testigos;
 }
 
 // Expediente ya vinculado en la edición. Además de las observaciones del vínculo,

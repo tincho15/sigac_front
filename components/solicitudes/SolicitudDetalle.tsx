@@ -17,6 +17,7 @@ import {
     TableContainer,
     TableHead,
     TableRow,
+    Tooltip,
     Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -27,7 +28,13 @@ import AsignarSolicitudDialog from "@/components/solicitudes/AsignarSolicitudDia
 import EstadoChip from "@/components/solicitudes/EstadoChip";
 import { ROLES } from "@/config/roles";
 import useSolicitudDetalle from "@/hooks/useSolicitudDetalle";
-import { editSolicitudPath, ESTADOS_FINALES } from "@/config/solicitudes";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import {
+    editSolicitudPath,
+    ESTADO_TESTIGOS,
+    ESTADOS_FINALES,
+    testigosSolicitudPath,
+} from "@/config/solicitudes";
 import type { SolicitudDetalle as Solicitud, UsuarioResumen } from "@/types/solicitud";
 
 const dateFormatter = new Intl.DateTimeFormat("es-UY", {
@@ -135,6 +142,14 @@ function DetalleContenido({ solicitud, canAssign, onAssigned }: DetalleContenido
 
     const asignado = solicitud.asignacion?.asignado ?? null;
 
+    // Los testigos (uno por expediente) solo se generan con la solicitud En Proceso
+    const testigosBloqueo =
+        solicitud.estado.nombre !== ESTADO_TESTIGOS
+            ? "Solo se pueden generar testigos de una solicitud En Proceso"
+            : solicitud.expedientes.length === 0
+                ? "La solicitud no tiene expedientes"
+                : "";
+
     return (
         <>
             {/* Encabezado */}
@@ -144,18 +159,36 @@ function DetalleContenido({ solicitud, canAssign, onAssigned }: DetalleContenido
                 </Typography>
                 <EstadoChip nombre={solicitud.estado.nombre} size="medium" />
 
-                {/* Las solicitudes finalizadas o canceladas no se editan (CU-11) */}
-                {!ESTADOS_FINALES.includes(solicitud.estado.nombre) && (
-                    <Button
-                        component={Link}
-                        href={editSolicitudPath(solicitud.id_solicitud)}
-                        variant="contained"
-                        startIcon={<EditRoundedIcon />}
-                        sx={{ ml: "auto", borderRadius: 3, boxShadow: "none" }}
-                    >
-                        Editar
-                    </Button>
-                )}
+                <Box sx={{ ml: "auto", display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+                    {/* El span permite mostrar el tooltip con el botón deshabilitado */}
+                    <Tooltip title={testigosBloqueo}>
+                        <span>
+                            <Button
+                                component={Link}
+                                href={testigosSolicitudPath(solicitud.id_solicitud)}
+                                variant="outlined"
+                                startIcon={<DescriptionOutlinedIcon />}
+                                disabled={testigosBloqueo !== ""}
+                                sx={{ borderRadius: 3 }}
+                            >
+                                Generar testigos
+                            </Button>
+                        </span>
+                    </Tooltip>
+
+                    {/* Las solicitudes finalizadas o canceladas no se editan (CU-11) */}
+                    {!ESTADOS_FINALES.includes(solicitud.estado.nombre) && (
+                        <Button
+                            component={Link}
+                            href={editSolicitudPath(solicitud.id_solicitud)}
+                            variant="contained"
+                            startIcon={<EditRoundedIcon />}
+                            sx={{ borderRadius: 3, boxShadow: "none" }}
+                        >
+                            Editar
+                        </Button>
+                    )}
+                </Box>
             </Box>
 
             {/* Datos generales + asignación */}
@@ -264,7 +297,7 @@ function DetalleContenido({ solicitud, canAssign, onAssigned }: DetalleContenido
                                         <TableCell>{exp.juzgado.numero} - {exp.juzgado.nombre}</TableCell>
                                         <TableCell>
                                             {exp.ubicacion
-                                                ? `Piso ${exp.ubicacion.piso} · Est. ${exp.ubicacion.nro_estanteria} · ${exp.ubicacion.anio}`
+                                                ? `${exp.ubicacion.localizacion ?? "Sin localización"} · ${exp.ubicacion.anio}`
                                                 : "—"}
                                         </TableCell>
                                         <TableCell sx={{ whiteSpace: "pre-wrap", maxWidth: 320 }}>

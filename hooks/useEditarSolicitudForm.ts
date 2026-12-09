@@ -43,7 +43,7 @@ export const SAVE_ERROR = "No se pudieron guardar los cambios. Por favor, intent
 
 function formatUbicacion(ubicacion: ExpedienteSolicitud["ubicacion"]) {
     return ubicacion
-        ? `piso ${ubicacion.piso}, estantería ${ubicacion.nro_estanteria}, año ${ubicacion.anio}`
+        ? `${ubicacion.localizacion ?? "sin localización"}, año ${ubicacion.anio}`
         : null;
 }
 

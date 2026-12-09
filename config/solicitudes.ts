@@ -24,6 +24,10 @@ export const METRICAS_PATH = "/metricas";
 
 export const solicitudPath = (id: number | string) => `${SOLICITUDES_PATH}/${id}`;
 export const editSolicitudPath = (id: number | string) => `${solicitudPath(id)}/editar`;
+export const testigosSolicitudPath = (id: number | string) => `${solicitudPath(id)}/testigos`;
+
+// Los testigos solo se generan mientras la solicitud está en este estado (el backend responde 409)
+export const ESTADO_TESTIGOS = "En Proceso";
 
 // Las solicitudes en estos estados no se pueden editar (el backend responde 409):
 // para corregirlas primero hay que reabrirlas cambiando su estado
