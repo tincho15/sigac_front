@@ -14,34 +14,36 @@ import {
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import BuscadorJuzgado from "@/components/juzgados/BuscadorJuzgado";
 import FormField from "@/components/solicitudes/FormField";
 import { SOLICITUD_LIMITS } from "@/config/solicitudes";
+import useJuzgados from "@/hooks/useJuzgados";
+import { buscarJuzgado, describirJuzgado } from "@/lib/juzgados";
 import type {
     ExpedienteErrors,
     ExpedienteField,
     ExpedienteFormData,
 } from "@/lib/solicitudes/solicitudForm";
+import type { JuzgadoResumen } from "@/types/juzgado";
 
 const EXPEDIENTE_FIELDS: {
     field: ExpedienteField;
     label: string;
     placeholder: string;
-    numeric?: boolean;
 }[] = [
     { field: "iue", label: "IUE", placeholder: "2-12345/2024" },
     { field: "ficha", label: "Ficha", placeholder: "Ficha" },
     { field: "nro_archivo", label: "Nro. de archivo", placeholder: "Número de archivo" },
-    // TODO: reemplazar por un selector cuando el gateway exponga el catálogo de juzgados
-    { field: "id_juzgado", label: "Juzgado (ID) *", placeholder: "ID del juzgado", numeric: true },
 ];
 
 // Resumen que se muestra con el expediente plegado
-function describeExpediente(expediente: ExpedienteFormData) {
+function describeExpediente(expediente: ExpedienteFormData, juzgados: JuzgadoResumen[]) {
     const partes = [
         expediente.iue.trim() && `IUE ${expediente.iue.trim()}`,
         expediente.ficha.trim() && `Ficha ${expediente.ficha.trim()}`,
         expediente.nro_archivo.trim() && `Archivo ${expediente.nro_archivo.trim()}`,
-        expediente.id_juzgado.trim() && `Juzgado ${expediente.id_juzgado.trim()}`,
+        expediente.id_juzgado &&
+            describirJuzgado(buscarJuzgado(juzgados, Number(expediente.id_juzgado))),
     ].filter(Boolean);
 
     return partes.length > 0 ? partes.join(" · ") : "Sin datos cargados";
@@ -70,6 +72,7 @@ function ExpedienteAccordion({
     onChange,
     onRemove,
 }: ExpedienteAccordionProps) {
+    const { juzgados } = useJuzgados();
     const hasErrors = !!errors && Object.values(errors).some(Boolean);
     const summaryId = `expediente-${expediente.key}-summary`;
     const detailsId = `expediente-${expediente.key}-details`;
@@ -112,7 +115,7 @@ function ExpedienteAccordion({
                     noWrap
                     sx={{ color: "#64748B", fontSize: "0.85rem", minWidth: 0, flex: 1 }}
                 >
-                    {describeExpediente(expediente)}
+                    {describeExpediente(expediente, juzgados)}
                 </Typography>
 
                 {hasErrors && (
@@ -152,12 +155,12 @@ function ExpedienteAccordion({
                         gridTemplateColumns: {
                             xs: "1fr",
                             sm: "1fr 1fr",
-                            md: "repeat(4, 1fr)",
+                            md: "repeat(3, 1fr)",
                         },
                         gap: 2,
                     }}
                 >
-                    {EXPEDIENTE_FIELDS.map(({ field, label, placeholder, numeric }) => (
+                    {EXPEDIENTE_FIELDS.map(({ field, label, placeholder }) => (
                         <FormField key={field} label={label}>
                             <TextField
                                 fullWidth
@@ -169,13 +172,31 @@ function ExpedienteAccordion({
                                 helperText={errors?.[field]}
                                 placeholder={placeholder}
                                 slotProps={{
-                                    htmlInput: numeric
-                                        ? { inputMode: "numeric", pattern: "[0-9]*" }
-                                        : { maxLength: SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH },
+                                    htmlInput: {
+                                        maxLength: SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH,
+                                    },
                                 }}
                             />
                         </FormField>
                     ))}
+
+                    {/* En su propia fila: los nombres de los juzgados son largos */}
+                    <Box sx={{ gridColumn: "1 / -1" }}>
+                        <FormField label="Juzgado *">
+                            <BuscadorJuzgado
+                                value={expediente.id_juzgado ? Number(expediente.id_juzgado) : null}
+                                onChange={(juzgado) =>
+                                    onChange(
+                                        expediente.key,
+                                        "id_juzgado",
+                                        juzgado ? String(juzgado.id_juzgado) : ""
+                                    )
+                                }
+                                disabled={disabled}
+                                error={errors?.id_juzgado}
+                            />
+                        </FormField>
+                    </Box>
                 </Box>
 
                 {/* Expediente ya registrado (edición): sus datos son compartidos */}

@@ -3,6 +3,7 @@
 import { useLayoutEffect, useState, type FormEvent } from "react";
 import { Alert, Box, Button, Paper, TextField, Typography } from "@mui/material";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import BuscadorJuzgado from "@/components/juzgados/BuscadorJuzgado";
 import Field from "@/components/solicitudes/FormField";
 import { IUE_PATTERN, SOLICITUD_LIMITS } from "@/config/solicitudes";
 import type { FiltrosSolicitudes } from "@/services/solicitudes/solicitudService";
@@ -10,12 +11,12 @@ import type { FiltrosSolicitudes } from "@/services/solicitudes/solicitudService
 type Campos = {
     iue: string;
     nro_archivo: string;
-    id_juzgado: string;
+    id_juzgado: number | null;
 };
 
 type Errores = Partial<Record<keyof Campos | "general", string>>;
 
-const CAMPOS_VACIOS: Campos = { iue: "", nro_archivo: "", id_juzgado: "" };
+const CAMPOS_VACIOS: Campos = { iue: "", nro_archivo: "", id_juzgado: null };
 
 // Mensaje del CU-14 (caso de error 3.1)
 const SIN_DATOS = "Debe completar los datos";
@@ -24,9 +25,8 @@ function validar(campos: Campos): Errores {
     const errores: Errores = {};
     const iue = campos.iue.replace(/\s+/g, "");
     const nroArchivo = campos.nro_archivo.trim();
-    const juzgado = campos.id_juzgado.trim();
 
-    if (!iue && !nroArchivo && !juzgado) {
+    if (!iue && !nroArchivo && campos.id_juzgado === null) {
         errores.general = SIN_DATOS;
         return errores;
     }
@@ -37,9 +37,6 @@ function validar(campos: Campos): Errores {
     if (nroArchivo.length > SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH) {
         errores.nro_archivo = `Hasta ${SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH} caracteres`;
     }
-    if (juzgado && !/^[1-9]\d{0,9}$/.test(juzgado)) {
-        errores.id_juzgado = "Debe ser un número entero positivo";
-    }
 
     return errores;
 }
@@ -47,12 +44,11 @@ function validar(campos: Campos): Errores {
 function toFiltros(campos: Campos): FiltrosSolicitudes {
     const iue = campos.iue.replace(/\s+/g, "");
     const nroArchivo = campos.nro_archivo.trim();
-    const juzgado = campos.id_juzgado.trim();
 
     return {
         ...(iue && { iue }),
         ...(nroArchivo && { nro_archivo: nroArchivo }),
-        ...(juzgado && { id_juzgado: Number(juzgado) }),
+        ...(campos.id_juzgado !== null && { id_juzgado: campos.id_juzgado }),
     };
 }
 
@@ -82,7 +78,7 @@ export default function SolicitudesFiltros({
         };
     }, []);
 
-    const handleChange = (campo: keyof Campos, valor: string) => {
+    const handleChange = <C extends keyof Campos>(campo: C, valor: Campos[C]) => {
         setCampos((prev) => ({ ...prev, [campo]: valor }));
         setErrores((prev) => ({ ...prev, [campo]: undefined, general: undefined }));
     };
@@ -159,18 +155,13 @@ export default function SolicitudesFiltros({
                     />
                 </Field>
 
-                {/* TODO: reemplazar por un selector cuando el gateway exponga el catálogo de juzgados */}
-                <Field label="Juzgado (ID)">
-                    <TextField
-                        size="small"
-                        fullWidth
-                        disabled={disabled}
+                <Field label="Juzgado">
+                    <BuscadorJuzgado
                         value={campos.id_juzgado}
-                        onChange={(e) => handleChange("id_juzgado", e.target.value)}
-                        error={!!errores.id_juzgado}
-                        helperText={errores.id_juzgado}
-                        placeholder="ID del juzgado"
-                        slotProps={{ htmlInput: { inputMode: "numeric", pattern: "[0-9]*" } }}
+                        onChange={(juzgado) =>
+                            handleChange("id_juzgado", juzgado?.id_juzgado ?? null)
+                        }
+                        disabled={disabled}
                     />
                 </Field>
 
