@@ -100,17 +100,9 @@ export function agruparMensajes(mensajes: string[]) {
 }
 
 export function describirMensaje({ campo, texto }: { campo?: string; texto: string }) {
-    // Los conflictos enumeran al final los campos que no coinciden ("... en: ficha, nro_archivo")
-    const legible = texto.replace(/(?<= en: )[\w, ]+$/, (campos) =>
-        campos
-            .split(", ")
-            .map((nombre) => NOMBRES_DE_CAMPO[nombre] ?? nombre)
-            .join(", ")
-    );
-
     return campo
-        ? `${NOMBRES_DE_CAMPO[campo] ?? campo}: ${legible}`
-        : legible.charAt(0).toUpperCase() + legible.slice(1);
+        ? `${NOMBRES_DE_CAMPO[campo] ?? campo}: ${texto}`
+        : texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 const NOMBRES_GENERALES: Record<string, string> = {
@@ -147,7 +139,7 @@ function estadoServidor(extraccion: ExtraccionTransferencia) {
         // Los de formato y repetidos (que nombran un campo o "repite") se recalculan
         // al corregir; del backend solo interesan los que dependen de la base
         erroresServidor: (errores.get(indice) ?? [])
-            .filter(({ campo, texto }) => !campo && texto.includes("ya esta registrado"))
+            .filter(({ campo, texto }) => !campo && texto.includes("ya está registrado"))
             .map(describirMensaje),
         avisos: (avisos.get(indice) ?? []).map(describirMensaje),
     });
