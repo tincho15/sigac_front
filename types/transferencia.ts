@@ -1,11 +1,7 @@
 // Carga de transferencias (CU-15). Reflejan las respuestas del backend
 // (Backend/src/services/transferencia.service.js y src/dtos/transferencia.dto.js).
 
-export type JuzgadoResumen = {
-    id_juzgado: number;
-    numero: string;
-    nombre: string;
-};
+import type { JuzgadoResumen } from "@/types/juzgado";
 
 // Expediente tal como lo acepta POST /transferencias. Los datos vacíos no se envían
 export type ExpedienteTransferencia = {

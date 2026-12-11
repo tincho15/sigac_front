@@ -26,9 +26,9 @@ import {
 } from "@/services/transferencias/transferenciaService";
 import type {
     ExtraccionTransferencia,
-    JuzgadoResumen,
     TransferenciaCreada,
 } from "@/types/transferencia";
+import type { JuzgadoResumen } from "@/types/juzgado";
 
 // Qué se está esperando del backend
 type Tarea = "leyendo" | "comprobando" | "guardando" | null;
@@ -180,12 +180,14 @@ export default function useNuevaTransferencia() {
     // Vuelve a leer el archivo con el juzgado elegido: así el backend comprueba que exista
     // y reconoce los expedientes sin IUE ya registrados en él. Conserva las correcciones.
     // Hasta que se compruebe no queda ninguno elegido: no se confirma con el anterior.
-    const elegirJuzgado = async (idJuzgado: number | null) => {
+    const elegirJuzgado = async (juzgado: JuzgadoResumen | null) => {
         if (!archivo || ocupadoRef.current) return false;
 
         setErrorJuzgado(undefined);
         setDatos((prev) => ({ ...prev, id_juzgado: null }));
-        if (idJuzgado === null) return true;
+        if (juzgado === null) return true;
+
+        const { id_juzgado: idJuzgado } = juzgado;
 
         const comprobar = async () => {
             const resultado = await extraerTransferencia(archivo, idJuzgado);
@@ -195,7 +197,7 @@ export default function useNuevaTransferencia() {
             setJuzgados((prev) =>
                 prev.some((item) => item.id_juzgado === idJuzgado)
                     ? prev
-                    : [...prev, { id_juzgado: idJuzgado, numero: "", nombre: "" }]
+                    : [...prev, juzgado]
             );
             setFilas((prev) => actualizarFilas(prev, resultado));
         };

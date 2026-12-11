@@ -1,22 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Button, MenuItem, Paper, TextField } from "@mui/material";
+import { Box, MenuItem, Paper, TextField } from "@mui/material";
 import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
+import BuscadorJuzgado from "@/components/juzgados/BuscadorJuzgado";
 import FormField from "@/components/solicitudes/FormField";
-import { CardHeader, cardSx, secondaryButtonSx } from "@/components/solicitudes/SolicitudFormSections";
-import { TRANSFERENCIA_LIMITS } from "@/config/transferencias";
+import { CardHeader, cardSx } from "@/components/solicitudes/SolicitudFormSections";
+import BuscadorReceptor from "@/components/transferencias/BuscadorReceptor";
+import { describirJuzgado } from "@/lib/juzgados";
 import {
     hoy,
     type DatosTransferencia,
     type ErroresDatos,
 } from "@/lib/transferencias/transferenciaForm";
-import type { JuzgadoResumen } from "@/types/transferencia";
+import type { JuzgadoResumen } from "@/types/juzgado";
 
 const OTRO_JUZGADO = "otro";
-
-const describirJuzgado = ({ id_juzgado, numero, nombre }: JuzgadoResumen) =>
-    nombre ? `${nombre}${numero ? ` (Nº ${numero})` : ""}` : `Juzgado con ID ${id_juzgado}`;
 
 type DatosTransferenciaCardProps = {
     datos: DatosTransferencia;
@@ -29,7 +28,7 @@ type DatosTransferenciaCardProps = {
     disabled: boolean;
     onChange: (campo: Exclude<keyof DatosTransferencia, "id_juzgado">, value: string) => void;
     // Devuelve true si el juzgado es válido. Con null se quita el elegido
-    onJuzgado: (idJuzgado: number | null) => Promise<boolean>;
+    onJuzgado: (juzgado: JuzgadoResumen | null) => Promise<boolean>;
 };
 
 export default function DatosTransferenciaCard({
@@ -44,8 +43,8 @@ export default function DatosTransferenciaCard({
     onJuzgado,
 }: DatosTransferenciaCardProps) {
     const [otro, setOtro] = useState(juzgados.length === 0);
-    const [idManual, setIdManual] = useState("");
-    const idManualValido = /^[1-9]\d{0,8}$/.test(idManual.trim());
+    // El que se está comprobando
+    const [buscado, setBuscado] = useState<number | null>(null);
 
     const enElArchivo = [juzgadoExtraido, departamentoExtraido].filter(Boolean).join(", ");
     const ayudaJuzgado = comprobandoJuzgado
@@ -54,9 +53,12 @@ export default function DatosTransferenciaCard({
           ? `En el archivo: ${enElArchivo}`
           : "El archivo no indica el juzgado";
 
-    const usarManual = async () => {
-        if (!idManualValido || disabled) return;
-        if (await onJuzgado(Number(idManual))) setOtro(false);
+    const usarOtro = async (juzgado: JuzgadoResumen | null) => {
+        if (!juzgado) return;
+
+        setBuscado(juzgado.id_juzgado);
+        if (await onJuzgado(juzgado)) setOtro(false);
+        setBuscado(null);
     };
 
     return (
@@ -84,9 +86,11 @@ export default function DatosTransferenciaCard({
                             disabled={disabled}
                             value={otro ? OTRO_JUZGADO : (datos.id_juzgado ?? "")}
                             onChange={(event) => {
-                                const esOtro = event.target.value === OTRO_JUZGADO;
-                                setOtro(esOtro);
-                                void onJuzgado(esOtro ? null : Number(event.target.value));
+                                const elegido = juzgados.find(
+                                    ({ id_juzgado }) => id_juzgado === Number(event.target.value)
+                                );
+                                setOtro(!elegido);
+                                void onJuzgado(elegido ?? null);
                             }}
                             error={!!errores.id_juzgado}
                             helperText={errores.id_juzgado ?? ayudaJuzgado}
@@ -105,63 +109,26 @@ export default function DatosTransferenciaCard({
                                     {describirJuzgado(juzgado)}
                                 </MenuItem>
                             ))}
-                            <MenuItem value={OTRO_JUZGADO}>Otro juzgado (indicar ID)</MenuItem>
+                            <MenuItem value={OTRO_JUZGADO}>Otro juzgado (buscar por nombre)</MenuItem>
                         </TextField>
 
-                        {/* TODO: reemplazar por un buscador cuando el gateway exponga el catálogo de juzgados */}
+                        {/* El elegido se comprueba y pasa al selector de arriba */}
                         {otro && (
-                            <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
-                                <TextField
-                                    size="small"
-                                    disabled={disabled}
-                                    value={idManual}
-                                    onChange={(event) => setIdManual(event.target.value)}
-                                    onKeyDown={(event) => {
-                                        if (event.key === "Enter") void usarManual();
-                                    }}
-                                    placeholder="ID del juzgado"
-                                    error={!!idManual.trim() && !idManualValido}
-                                    helperText={
-                                        idManual.trim() && !idManualValido
-                                            ? "Debe ser un número entero positivo"
-                                            : undefined
-                                    }
-                                    slotProps={{
-                                        htmlInput: {
-                                            inputMode: "numeric",
-                                            "aria-label": "ID del juzgado",
-                                        },
-                                    }}
-                                />
-                                <Button
-                                    variant="outlined"
-                                    disabled={disabled || !idManualValido}
-                                    onClick={() => void usarManual()}
-                                    sx={{ ...secondaryButtonSx, py: 0.9 }}
-                                >
-                                    Usar este juzgado
-                                </Button>
-                            </Box>
+                            <BuscadorJuzgado
+                                value={buscado}
+                                onChange={(juzgado) => void usarOtro(juzgado)}
+                                disabled={disabled}
+                            />
                         )}
                     </FormField>
                 </Box>
 
                 <FormField label="Funcionario que recibe *">
-                    <TextField
-                        fullWidth
-                        size="small"
-                        disabled={disabled}
+                    <BuscadorReceptor
                         value={datos.usuario_receptor}
-                        onChange={(event) => onChange("usuario_receptor", event.target.value)}
-                        error={!!errores.usuario_receptor}
-                        helperText={errores.usuario_receptor}
-                        placeholder="Nombre de quien recibió los expedientes"
-                        slotProps={{
-                            htmlInput: {
-                                maxLength: TRANSFERENCIA_LIMITS.USUARIO_RECEPTOR_MAX_LENGTH,
-                                "aria-label": "Funcionario que recibe",
-                            },
-                        }}
+                        onChange={(value) => onChange("usuario_receptor", value)}
+                        disabled={disabled}
+                        error={errores.usuario_receptor}
                     />
                 </FormField>
 

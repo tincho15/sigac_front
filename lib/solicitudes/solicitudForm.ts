@@ -13,6 +13,7 @@ export type ExpedienteFormData = {
     iue: string;
     ficha: string;
     nro_archivo: string;
+    // ID del juzgado elegido, o vacío si no se eligió
     id_juzgado: string;
     observaciones: string;
 };
@@ -92,11 +93,8 @@ export function validateExpediente(expediente: ExpedienteFormData): ExpedienteEr
             "Indique al menos uno de: IUE, ficha o número de archivo";
     }
 
-    const juzgado = Number(expediente.id_juzgado);
-    if (!expediente.id_juzgado.trim()) {
+    if (!expediente.id_juzgado) {
         errors.id_juzgado = REQUIRED;
-    } else if (!Number.isInteger(juzgado) || juzgado < 1) {
-        errors.id_juzgado = "Debe ser un número entero positivo";
     }
 
     if (expediente.observaciones.trim().length > OBSERVACIONES_MAX_LENGTH) {

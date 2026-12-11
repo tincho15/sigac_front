@@ -1,4 +1,5 @@
 import { ROLES } from "@/config/roles";
+import { SessionExpiredError } from "@/services/solicitudes/solicitudService";
 
 export type Funcionario = {
     id_usuario: number;
@@ -33,6 +34,23 @@ export async function getFuncionariosAsignables(): Promise<Funcionario[]> {
         .filter((user) => user.activo && user.rol === ROLES.FUNCIONARIO)
         .map(({ id_usuario, nombre, email }) => ({ id_usuario, nombre, email }))
         .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+// Nombres de los funcionarios activos, sin repetir. Pueden consultarlo los dos roles
+export async function getNombresFuncionarios(): Promise<string[]> {
+    const response = await fetch("/api/users/funcionarios", { cache: "no-store" });
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: { nombre: string }[] | null = await response.json().catch(() => null);
+
+    if (!response.ok || !Array.isArray(data)) {
+        throw new Error("No se pudo obtener el listado de funcionarios.");
+    }
+
+    return [...new Set(data.map(({ nombre }) => nombre))];
 }
 
 export type ChangePasswordData = {
