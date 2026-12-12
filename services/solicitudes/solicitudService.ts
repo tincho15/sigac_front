@@ -57,13 +57,25 @@ export class SolicitudServiceError extends Error {
 }
 
 // Filtros del listado (GET /solicitudes). Se combinan: la solicitud debe cumplir
-// todos. Los del expediente buscan solicitudes que contengan un expediente que
-// cumpla todos los enviados (CU-14).
+// todos (CU-17). Los del expediente buscan solicitudes que contengan un
+// expediente que cumpla todos los enviados (CU-14).
 export type FiltrosSolicitudes = {
+    id_solicitud?: number;
+    // Uno o varios estados: la solicitud debe estar en alguno de ellos
+    id_estado?: number[];
+    // Rango de fecha de creación, YYYY-MM-DD, ambos inclusivos
+    fecha_desde?: string;
+    fecha_hasta?: string;
     iue?: string;
     nro_archivo?: string;
     id_juzgado?: number;
 };
+
+// Un filtro sin valor (vacío o lista vacía) no se envía ni cuenta como aplicado
+export function tieneValor(valor: unknown) {
+    if (Array.isArray(valor)) return valor.length > 0;
+    return valor !== undefined && valor !== "";
+}
 
 export async function getSolicitudes(
     page = 1,
@@ -75,10 +87,11 @@ export async function getSolicitudes(
         limit: String(limit),
     });
 
-    // Solo se envían los filtros con valor: el backend rechaza parámetros vacíos
+    // Solo se envían los filtros con valor: el backend rechaza parámetros vacíos.
+    // Los estados van separados por coma (?id_estado=1,2).
     for (const [clave, valor] of Object.entries(filtros)) {
-        if (valor !== undefined && valor !== "") {
-            params.set(clave, String(valor));
+        if (tieneValor(valor)) {
+            params.set(clave, Array.isArray(valor) ? valor.join(",") : String(valor));
         }
     }
 
