@@ -1,42 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import {
     Box,
     Button,
     CircularProgress,
     Paper,
-    TextField,
     Tooltip,
     Typography,
 } from "@mui/material";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import EstadoChip from "@/components/solicitudes/EstadoChip";
 import useMetricasSolicitudes from "@/hooks/useMetricasSolicitudes";
-import type { MetricasSolicitudes as Metricas } from "@/services/solicitudes/solicitudService";
-
-const cardSx = {
-    border: "1px solid #E0E6ED",
-    borderRadius: 3,
-    boxShadow: "0 4px 18px rgba(20, 45, 78, 0.04)",
-} as const;
-
-const buttonSx = { px: 2.5, py: 1.2, borderRadius: 3, boxShadow: "none" } as const;
-
-// YYYY-MM-DD -> DD/MM/YYYY (sin pasar por Date para no correr el día por zona horaria)
-function formatFecha(fecha: string) {
-    const [anio, mes, dia] = fecha.split("-");
-    return `${dia}/${mes}/${anio}`;
-}
-
-function describirRango({ fecha_desde, fecha_hasta }: Metricas) {
-    if (fecha_desde && fecha_hasta) {
-        return `Solicitudes creadas entre el ${formatFecha(fecha_desde)} y el ${formatFecha(fecha_hasta)}`;
-    }
-    if (fecha_desde) return `Solicitudes creadas desde el ${formatFecha(fecha_desde)}`;
-    if (fecha_hasta) return `Solicitudes creadas hasta el ${formatFecha(fecha_hasta)}`;
-    return "Todas las solicitudes registradas";
-}
+import { describirRango, hayRango } from "@/lib/metricas/rango";
+import { metricasButtonSx as buttonSx, metricasCardSx as cardSx } from "@/components/metricas/estilos";
+import type { MetricasFiltro } from "@/services/solicitudes/solicitudService";
 
 function formatPorcentaje(cantidad: number, total: number) {
     if (total === 0) return "0%";
@@ -46,126 +23,20 @@ function formatPorcentaje(cantidad: number, total: number) {
     })}%`;
 }
 
-export default function MetricasSolicitudes() {
-    const { status, metricas, error, filtro, applyFiltro, retry } =
-        useMetricasSolicitudes();
+type MetricasSolicitudesProps = {
+    // Rango de fechas aplicado (lo maneja la página de Métricas)
+    filtro: MetricasFiltro;
+};
 
-    // Valores del formulario: recién se consultan al presionar "Aplicar"
-    const [desde, setDesde] = useState("");
-    const [hasta, setHasta] = useState("");
+// Vista general: cantidad de solicitudes por estado (CU-12, paso 2)
+export default function MetricasSolicitudes({ filtro }: MetricasSolicitudesProps) {
+    const { status, metricas, error, retry } = useMetricasSolicitudes(filtro);
 
-    // Las fechas YYYY-MM-DD se pueden comparar como texto
-    const rangoInvalido = desde !== "" && hasta !== "" && desde > hasta;
-    const hayFiltroAplicado = Boolean(filtro.fecha_desde || filtro.fecha_hasta);
-    const sinCambios =
-        desde === (filtro.fecha_desde ?? "") && hasta === (filtro.fecha_hasta ?? "");
+    const hayFiltroAplicado = hayRango(filtro);
     const isLoading = status === "loading";
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        if (rangoInvalido || sinCambios) return;
-
-        applyFiltro({
-            ...(desde && { fecha_desde: desde }),
-            ...(hasta && { fecha_hasta: hasta }),
-        });
-    };
-
-    const handleClear = () => {
-        setDesde("");
-        setHasta("");
-        if (hayFiltroAplicado) applyFiltro({});
-    };
-
     return (
-        <Box sx={{ maxWidth: 1280, mx: "auto", py: { xs: 2, md: 4 } }}>
-            {/* Encabezado */}
-            <Box sx={{ mb: 4 }}>
-                <Typography
-                    sx={{
-                        color: "#64748B",
-                        fontSize: "0.75rem",
-                        fontWeight: 700,
-                        letterSpacing: 1,
-                        mb: 1,
-                    }}
-                >
-                    MÉTRICAS DE PROGRESO
-                </Typography>
-
-                <Typography variant="h4" sx={{ color: "#142D4E", fontWeight: 700 }}>
-                    Solicitudes por estado
-                </Typography>
-            </Box>
-
-            {/* Filtro por fecha de creación */}
-            <Paper
-                component="form"
-                onSubmit={handleSubmit}
-                elevation={0}
-                sx={{
-                    ...cardSx,
-                    p: 2.5,
-                    mb: 3,
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "flex-start",
-                    gap: 2,
-                }}
-            >
-                <TextField
-                    label="Creadas desde"
-                    type="date"
-                    size="small"
-                    value={desde}
-                    onChange={(event) => setDesde(event.target.value)}
-                    error={rangoInvalido}
-                    slotProps={{
-                        inputLabel: { shrink: true },
-                        htmlInput: { max: hasta || undefined },
-                    }}
-                    sx={{ minWidth: 190 }}
-                />
-
-                <TextField
-                    label="Creadas hasta"
-                    type="date"
-                    size="small"
-                    value={hasta}
-                    onChange={(event) => setHasta(event.target.value)}
-                    error={rangoInvalido}
-                    helperText={
-                        rangoInvalido
-                            ? "La fecha hasta no puede ser anterior a la fecha desde"
-                            : undefined
-                    }
-                    slotProps={{
-                        inputLabel: { shrink: true },
-                        htmlInput: { min: desde || undefined },
-                    }}
-                    sx={{ minWidth: 190 }}
-                />
-
-                <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={isLoading || rangoInvalido || sinCambios}
-                    sx={{ ...buttonSx, py: 0.9 }}
-                >
-                    Aplicar
-                </Button>
-
-                <Button
-                    type="button"
-                    variant="text"
-                    onClick={handleClear}
-                    disabled={isLoading || (!hayFiltroAplicado && !desde && !hasta)}
-                    sx={{ ...buttonSx, py: 0.9 }}
-                >
-                    Limpiar
-                </Button>
-            </Paper>
-
+        <>
             {/* Resultado */}
             <Paper elevation={0} sx={{ ...cardSx, overflow: "hidden" }}>
                 {isLoading && (
@@ -359,6 +230,6 @@ export default function MetricasSolicitudes() {
                     </Box>
                 )}
             </Paper>
-        </Box>
+        </>
     );
 }

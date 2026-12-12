@@ -11,16 +11,22 @@ type Status = "loading" | "success" | "error";
 
 const DEFAULT_ERROR = "No se pudieron obtener las métricas.";
 
-export default function useMetricasSolicitudes() {
+// Resultado de una consulta, junto con el filtro y el intento que lo produjeron
+type Resultado = {
+    filtro: MetricasFiltro;
+    attempt: number;
+    metricas: MetricasSolicitudes | null;
+    error: string;
+};
+
+// Métricas generales para el rango recibido. Cada cambio de filtro (o reintento)
+// vuelve a consultar. Mientras el último resultado no corresponda al filtro e
+// intento actuales, la vista está cargando.
+export default function useMetricasSolicitudes(filtro: MetricasFiltro) {
     const { logout } = useAuth();
 
-    const [status, setStatus] = useState<Status>("loading");
-    const [metricas, setMetricas] = useState<MetricasSolicitudes | null>(null);
-    const [error, setError] = useState("");
-
-    // Rango aplicado: cada cambio (o reintento) vuelve a ejecutar la consulta
-    const [filtro, setFiltro] = useState<MetricasFiltro>({});
     const [attempt, setAttempt] = useState(0);
+    const [resultado, setResultado] = useState<Resultado | null>(null);
 
     // Evita repetir consultas cuando cambia la referencia de logout.
     const logoutRef = useRef(logout);
@@ -29,17 +35,13 @@ export default function useMetricasSolicitudes() {
         logoutRef.current = logout;
     }, [logout]);
 
-    // El paso a "loading" lo hacen los handlers que disparan la consulta
-    // (applyFiltro y retry); el estado inicial ya es "loading".
     useEffect(() => {
         let active = true;
 
         getMetricasSolicitudes(filtro)
-            .then((data) => {
+            .then((metricas) => {
                 if (!active) return;
-
-                setMetricas(data);
-                setStatus("success");
+                setResultado({ filtro, attempt, metricas, error: "" });
             })
             .catch((err) => {
                 if (!active) return;
@@ -49,8 +51,12 @@ export default function useMetricasSolicitudes() {
                     return;
                 }
 
-                setError(err instanceof Error ? err.message : DEFAULT_ERROR);
-                setStatus("error");
+                setResultado({
+                    filtro,
+                    attempt,
+                    metricas: null,
+                    error: err instanceof Error ? err.message : DEFAULT_ERROR,
+                });
             });
 
         return () => {
@@ -58,15 +64,21 @@ export default function useMetricasSolicitudes() {
         };
     }, [filtro, attempt]);
 
-    const applyFiltro = useCallback((nuevo: MetricasFiltro) => {
-        setStatus("loading");
-        setFiltro(nuevo);
-    }, []);
-
     const retry = useCallback(() => {
-        setStatus("loading");
         setAttempt((current) => current + 1);
     }, []);
 
-    return { status, metricas, error, filtro, applyFiltro, retry };
+    const vigente =
+        resultado !== null && resultado.filtro === filtro && resultado.attempt === attempt
+            ? resultado
+            : null;
+
+    const status: Status = !vigente ? "loading" : vigente.metricas ? "success" : "error";
+
+    return {
+        status,
+        metricas: vigente?.metricas ?? null,
+        error: vigente?.error ?? "",
+        retry,
+    };
 }
