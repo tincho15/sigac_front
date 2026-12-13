@@ -1,0 +1,46 @@
+name: Tests
+
+# Corre los tests unitarios con coverage en cada PR a develop o main (y al
+# pushear a esas ramas). El mínimo de coverage (80%) está en vitest.config.mts:
+# si alguna métrica queda por debajo, el job falla y el PR no se puede mergear.
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: Tests y coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Misma versión de Node que la imagen de Docker
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tests con coverage (mínimo 80%)
+        run: npm run test:coverage
+
+      - name: Reporte de coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 7
+          if-no-files-found: ignore
