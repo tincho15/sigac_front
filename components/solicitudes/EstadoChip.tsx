@@ -24,8 +24,13 @@ type EstadoChipProps = {
     size?: ChipProps["size"];
 };
 
+// Colores del estado, para usarlos también fuera del chip (p. ej. en gráficas)
+export function getEstadoColors(nombre: string): EstadoColors {
+    return ESTADO_COLORS[nombre.toUpperCase()] ?? DEFAULT_COLORS;
+}
+
 export default function EstadoChip({ nombre, size = "small" }: EstadoChipProps) {
-    const colors = ESTADO_COLORS[nombre.toUpperCase()] ?? DEFAULT_COLORS;
+    const colors = getEstadoColors(nombre);
 
     return (
         <Chip

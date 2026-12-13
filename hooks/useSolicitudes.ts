@@ -5,6 +5,7 @@ import {
     getSolicitudes,
     updateEstadoSolicitud,
     SessionExpiredError,
+    tieneValor,
     type FiltrosSolicitudes,
     type Solicitud,
 } from "@/services/solicitudes/solicitudService";
@@ -93,9 +94,7 @@ export default function useSolicitudes() {
         setPage(1);
     }, []);
 
-    const hayFiltros = Object.values(filtros).some(
-        (valor) => valor !== undefined && valor !== ""
-    );
+    const hayFiltros = Object.values(filtros).some(tieneValor);
 
     // Cambia el estado de una solicitud y actualiza la fila sin recargar el listado.
     // Si falla, el listado queda como estaba y el error se propaga a quien llama.
