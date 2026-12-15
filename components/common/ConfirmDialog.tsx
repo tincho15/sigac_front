@@ -1,6 +1,7 @@
 
 "use client";
 
+import type { ReactNode } from "react";
 import LogoutIcon from "@mui/icons-material/Logout";
 import {
     Box,
@@ -16,6 +17,7 @@ type ConfirmDialogProps = {
     open: boolean;
     title: string;
     description: string;
+    icon?: ReactNode;
     confirmText?: string;
     cancelText?: string;
     loading?: boolean;
@@ -27,6 +29,7 @@ export default function ConfirmDialog({
     open,
     title,
     description,
+    icon = <LogoutIcon sx={{ fontSize: 23 }} />,
     confirmText = "Confirmar",
     cancelText = "Cancelar",
     loading = false,
@@ -85,7 +88,7 @@ export default function ConfirmDialog({
                             flexShrink: 0,
                         }}
                     >
-                        <LogoutIcon sx={{ fontSize: 23 }} />
+                        {icon}
                     </Box>
 
                     <DialogTitle

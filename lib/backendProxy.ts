@@ -4,6 +4,7 @@ import { AUTH_COOKIE_NAME } from "@/config/authCookie";
 
 type ProxyOptions = {
     method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+    // Se envía como JSON, salvo un FormData (archivos), que se envía como multipart
     body?: unknown;
 };
 
@@ -29,13 +30,16 @@ export async function proxyToBackend(path: string, { method, body }: ProxyOption
             throw new Error("La variable BACKEND_URL no está configurada.");
         }
 
+        const isFormData = body instanceof FormData;
+
         const response = await fetch(`${backendUrl}${path}`, {
             method,
             headers: {
                 Authorization: `Bearer ${token}`,
-                ...(body !== undefined && { "Content-Type": "application/json" }),
+                // El Content-Type de un FormData lo agrega fetch, con su separador
+                ...(body !== undefined && !isFormData && { "Content-Type": "application/json" }),
             },
-            body: body !== undefined ? JSON.stringify(body) : undefined,
+            body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
             cache: "no-store",
         });
 

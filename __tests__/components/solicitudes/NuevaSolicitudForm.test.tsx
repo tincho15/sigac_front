@@ -3,10 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import NuevaSolicitudForm from "@/components/solicitudes/NuevaSolicitudForm";
 import { resetAuth } from "../../helpers/auth";
+import { elegirJuzgado, getSelects } from "../../helpers/juzgados";
 import { resetNavigation, router } from "../../helpers/navigation";
 
 vi.mock("next/navigation", () => import("../../helpers/navigation"));
 vi.mock("@/components/auth/AuthContext", () => import("../../helpers/auth"));
+vi.mock("@/hooks/useJuzgados", () => import("../../helpers/juzgados"));
 
 const createSolicitud = vi.hoisted(() => vi.fn());
 vi.mock("@/services/solicitudes/solicitudService", async (importOriginal) => ({
@@ -21,12 +23,12 @@ beforeEach(() => {
 });
 
 async function completar(user = userEvent.setup()) {
-    await user.click(screen.getByRole("combobox"));
+    await user.click(getSelects()[0]);
     await user.click(await screen.findByRole("option", { name: "Desarchivo" }));
     await user.type(screen.getByPlaceholderText(/Quién realiza la solicitud/), "Juzgado 3");
     await user.type(screen.getByPlaceholderText("Observaciones de la solicitud (opcional)"), "Nota");
     await user.type(screen.getByPlaceholderText("2-12345/2024"), "2-1/2024");
-    await user.type(screen.getByPlaceholderText("ID del juzgado"), "4");
+    await elegirJuzgado(user, "civil");
     return user;
 }
 
@@ -49,7 +51,7 @@ describe("NuevaSolicitudForm", () => {
         render(<NuevaSolicitudForm />);
         const user = await completar();
 
-        expect(screen.getByRole("combobox")).toHaveTextContent("Desarchivo");
+        expect(getSelects()[0]).toHaveTextContent("Desarchivo");
         await user.click(screen.getByRole("button", { name: "Guardar" }));
 
         await waitFor(() => expect(router.push).toHaveBeenCalledWith("/solicitudes"));

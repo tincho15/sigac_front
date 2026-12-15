@@ -62,10 +62,9 @@ describe("validateExpediente", () => {
         expect(errors.observaciones).toBe("Hasta 2000 caracteres");
     });
 
-    it("valida el juzgado", () => {
-        expect(validateExpediente(expediente({ id_juzgado: " " })).id_juzgado).toBe(REQUIRED);
-        expect(validateExpediente(expediente({ id_juzgado: "0" })).id_juzgado).toMatch(/entero positivo/);
-        expect(validateExpediente(expediente({ id_juzgado: "1.5" })).id_juzgado).toMatch(/entero positivo/);
+    it("exige elegir un juzgado", () => {
+        expect(validateExpediente(expediente({ id_juzgado: "" })).id_juzgado).toBe(REQUIRED);
+        expect(validateExpediente(expediente({ id_juzgado: "3" })).id_juzgado).toBeUndefined();
     });
 });
 

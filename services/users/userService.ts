@@ -55,6 +55,23 @@ export async function getFuncionariosAsignables(): Promise<Funcionario[]> {
         .map(({ id_usuario, nombre, email }) => ({ id_usuario, nombre, email }));
 }
 
+// Nombres de los funcionarios activos, sin repetir. Pueden consultarlo los dos roles
+export async function getNombresFuncionarios(): Promise<string[]> {
+    const response = await fetch("/api/users/funcionarios", { cache: "no-store" });
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: { nombre: string }[] | null = await response.json().catch(() => null);
+
+    if (!response.ok || !Array.isArray(data)) {
+        throw new Error("No se pudo obtener el listado de funcionarios.");
+    }
+
+    return [...new Set(data.map(({ nombre }) => nombre))];
+}
+
 // Respuesta de GET /users/:id/metricas: solicitudes asignadas actualmente al
 // usuario, por estado (incluye los estados sin solicitudes)
 export type MetricasUsuario = {

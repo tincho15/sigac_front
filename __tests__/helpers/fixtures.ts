@@ -2,6 +2,7 @@ import type { AuthUser } from "@/components/auth/AuthContext";
 import type { Solicitud } from "@/services/solicitudes/solicitudService";
 import type { SolicitudDetalle } from "@/types/solicitud";
 import type { Testigo } from "@/types/testigo";
+import type { ExtraccionTransferencia } from "@/types/transferencia";
 
 export function makeUser(overrides: Partial<AuthUser> = {}): AuthUser {
     return {
@@ -86,6 +87,26 @@ export function makeDetalle(overrides: Partial<SolicitudDetalle> = {}): Solicitu
                 usuario: { id_usuario: 1, nombre: "Ana Pérez", email: "ana@example.com" },
             },
         ],
+        ...overrides,
+    };
+}
+
+export function makeExtraccion(overrides: Partial<ExtraccionTransferencia> = {}): ExtraccionTransferencia {
+    return {
+        metodo: "ods",
+        borrador: {
+            id_juzgado: 4,
+            usuario_receptor: "Ana Pérez",
+            fecha: "2024-05-10",
+            observaciones: "Caja 1",
+            expedientes: [{ iue: "2-1/2020" }, { ficha: "F-2", nro_archivo: "20/2021" }],
+        },
+        juzgado_extraido: "Juzgado Civil",
+        departamento_extraido: "Montevideo",
+        juzgados_sugeridos: [],
+        expedientes: [{ id_expediente: null }, { id_expediente: null }],
+        errores: [],
+        advertencias: [],
         ...overrides,
     };
 }

@@ -11,6 +11,7 @@ import {
     Typography,
 } from "@mui/material";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import BuscadorJuzgado from "@/components/juzgados/BuscadorJuzgado";
 import Field from "@/components/solicitudes/FormField";
 import { ESTADOS_SOLICITUD } from "@/config/estados";
 import { IUE_PATTERN, SOLICITUD_LIMITS } from "@/config/solicitudes";
@@ -20,14 +21,14 @@ type Campos = {
     id_solicitud: string;
     iue: string;
     nro_archivo: string;
-    id_juzgado: string;
+    id_juzgado: number | null;
     // Fechas tal como las devuelve el campo de fecha: YYYY-MM-DD o vacío
     fecha_desde: string;
     fecha_hasta: string;
     estados: number[];
 };
 
-type CampoTexto = Exclude<keyof Campos, "estados">;
+type CampoTexto = Exclude<keyof Campos, "id_juzgado" | "estados">;
 
 type Errores = Partial<Record<keyof Campos | "general", string>>;
 
@@ -35,7 +36,7 @@ const CAMPOS_VACIOS: Campos = {
     id_solicitud: "",
     iue: "",
     nro_archivo: "",
-    id_juzgado: "",
+    id_juzgado: null,
     fecha_desde: "",
     fecha_hasta: "",
     estados: [],
@@ -51,11 +52,10 @@ function validar(campos: Campos): Errores {
     const idSolicitud = campos.id_solicitud.trim();
     const iue = campos.iue.replace(/\s+/g, "");
     const nroArchivo = campos.nro_archivo.trim();
-    const juzgado = campos.id_juzgado.trim();
-    const { fecha_desde, fecha_hasta, estados } = campos;
+    const { id_juzgado, fecha_desde, fecha_hasta, estados } = campos;
 
     if (
-        !idSolicitud && !iue && !nroArchivo && !juzgado &&
+        !idSolicitud && !iue && !nroArchivo && id_juzgado === null &&
         !fecha_desde && !fecha_hasta && estados.length === 0
     ) {
         errores.general = SIN_DATOS;
@@ -71,9 +71,6 @@ function validar(campos: Campos): Errores {
     if (nroArchivo.length > SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH) {
         errores.nro_archivo = `Hasta ${SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH} caracteres`;
     }
-    if (juzgado && !ID_PATTERN.test(juzgado)) {
-        errores.id_juzgado = "Debe ser un número entero positivo";
-    }
     // Las fechas YYYY-MM-DD se pueden comparar como texto
     if (fecha_desde && fecha_hasta && fecha_hasta < fecha_desde) {
         errores.fecha_hasta = "No puede ser anterior a la fecha desde";
@@ -86,7 +83,6 @@ function toFiltros(campos: Campos): FiltrosSolicitudes {
     const idSolicitud = campos.id_solicitud.trim();
     const iue = campos.iue.replace(/\s+/g, "");
     const nroArchivo = campos.nro_archivo.trim();
-    const juzgado = campos.id_juzgado.trim();
 
     return {
         ...(idSolicitud && { id_solicitud: Number(idSolicitud) }),
@@ -95,7 +91,7 @@ function toFiltros(campos: Campos): FiltrosSolicitudes {
         ...(campos.fecha_hasta && { fecha_hasta: campos.fecha_hasta }),
         ...(iue && { iue }),
         ...(nroArchivo && { nro_archivo: nroArchivo }),
-        ...(juzgado && { id_juzgado: Number(juzgado) }),
+        ...(campos.id_juzgado !== null && { id_juzgado: campos.id_juzgado }),
     };
 }
 
@@ -232,8 +228,15 @@ export default function SolicitudesFiltros({
                 {textField("nro_archivo", "Nro. de archivo", "Número de archivo", {
                     maxLength: SOLICITUD_LIMITS.EXPEDIENTE_CAMPO_MAX_LENGTH,
                 })}
-                {/* TODO: reemplazar por un selector cuando el gateway exponga el catálogo de juzgados */}
-                {textField("id_juzgado", "Juzgado (ID)", "ID del juzgado", { numeric: true })}
+                <Field label="Juzgado">
+                    <BuscadorJuzgado
+                        value={campos.id_juzgado}
+                        onChange={(juzgado) =>
+                            handleChange("id_juzgado", juzgado?.id_juzgado ?? null)
+                        }
+                        disabled={disabled}
+                    />
+                </Field>
 
                 {dateField("fecha_desde", "Fecha desde")}
                 {dateField("fecha_hasta", "Fecha hasta")}

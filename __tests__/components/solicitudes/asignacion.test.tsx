@@ -10,6 +10,7 @@ import { resetNavigation } from "../../helpers/navigation";
 
 vi.mock("next/navigation", () => import("../../helpers/navigation"));
 vi.mock("@/components/auth/AuthContext", () => import("../../helpers/auth"));
+vi.mock("@/hooks/useJuzgados", () => import("../../helpers/juzgados"));
 
 const asignarSolicitud = vi.hoisted(() => vi.fn());
 vi.mock("@/services/solicitudes/solicitudService", async (importOriginal) => ({

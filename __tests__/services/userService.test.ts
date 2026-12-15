@@ -5,6 +5,7 @@ import {
     getFuncionarios,
     getFuncionariosAsignables,
     getMetricasUsuario,
+    getNombresFuncionarios,
 } from "@/services/users/userService";
 import { mockFetch, mockResponse } from "../helpers/fetch";
 
@@ -47,6 +48,27 @@ describe("getFuncionariosAsignables", () => {
     it("devuelve solo los activos sin el campo activo", async () => {
         mockFetch(mockResponse(users));
         expect(await getFuncionariosAsignables()).toEqual([{ id_usuario: 1, nombre: "Zoe", email: "z@x.com" }]);
+    });
+});
+
+describe("getNombresFuncionarios", () => {
+    it("devuelve los nombres sin repetir", async () => {
+        const fetchMock = mockFetch(mockResponse([{ nombre: "Ana" }, { nombre: "Zoe" }, { nombre: "Ana" }]));
+        expect(await getNombresFuncionarios()).toEqual(["Ana", "Zoe"]);
+        expect(fetchMock).toHaveBeenCalledWith("/api/users/funcionarios", { cache: "no-store" });
+    });
+
+    it("lanza SessionExpiredError con 401", async () => {
+        mockFetch(mockResponse({}, { status: 401 }));
+        await expect(getNombresFuncionarios()).rejects.toBeInstanceOf(SessionExpiredError);
+    });
+
+    it("lanza un error si la respuesta no es un listado", async () => {
+        mockFetch(mockResponse([], { status: 500 }));
+        await expect(getNombresFuncionarios()).rejects.toThrow("No se pudo obtener el listado de funcionarios.");
+
+        mockFetch(mockResponse(null, { json: false }));
+        await expect(getNombresFuncionarios()).rejects.toThrow("No se pudo obtener el listado de funcionarios.");
     });
 });
 
