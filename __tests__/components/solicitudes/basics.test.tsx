@@ -6,6 +6,9 @@ import EstadoEditor from "@/components/solicitudes/EstadoEditor";
 import SolicitudesFiltros from "@/components/solicitudes/SolicitudesFiltros";
 import SolicitudesTable from "@/components/solicitudes/SolicitudesTable";
 import { makeSolicitud } from "../../helpers/fixtures";
+import { elegirJuzgado, getSelects } from "../../helpers/juzgados";
+
+vi.mock("@/hooks/useJuzgados", () => import("../../helpers/juzgados"));
 
 describe("EstadoChip", () => {
     it("usa los colores del estado sin distinguir mayúsculas", () => {
@@ -118,7 +121,6 @@ describe("SolicitudesFiltros", () => {
         const { onBuscar } = renderFiltros();
         await userEvent.type(screen.getByPlaceholderText("Número"), "0");
         await userEvent.type(screen.getByPlaceholderText("2-12345/2024"), "abc");
-        await userEvent.type(screen.getByPlaceholderText("ID del juzgado"), "x");
         fireEvent.change(screen.getByPlaceholderText("Número de archivo"), { target: { value: "n".repeat(51) } });
         const [desde, hasta] = document.querySelectorAll<HTMLInputElement>('input[type="date"]');
         fireEvent.change(desde, { target: { value: "2026-02-01" } });
@@ -127,7 +129,7 @@ describe("SolicitudesFiltros", () => {
         expect(hasta).toHaveAttribute("min", "2026-02-01");
 
         await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
-        expect(screen.getAllByText("Debe ser un número entero positivo")).toHaveLength(2);
+        expect(screen.getByText("Debe ser un número entero positivo")).toBeInTheDocument();
         expect(screen.getByText(/Formato sede-numero/)).toBeInTheDocument();
         expect(screen.getByText("Hasta 50 caracteres")).toBeInTheDocument();
         expect(screen.getByText("No puede ser anterior a la fecha desde")).toBeInTheDocument();
@@ -139,18 +141,19 @@ describe("SolicitudesFiltros", () => {
         await userEvent.type(screen.getByPlaceholderText("Número"), " 12 ");
         await userEvent.type(screen.getByPlaceholderText("2-12345/2024"), "2-1 /2024");
         await userEvent.type(screen.getByPlaceholderText("Número de archivo"), " 10/2020 ");
-        await userEvent.type(screen.getByPlaceholderText("ID del juzgado"), "4");
+        await elegirJuzgado(userEvent.setup(), "civil");
+        expect(screen.getByLabelText("Buscar juzgado")).toHaveValue("Juzgado Civil (Nº 1)");
         const [desde, hasta] = document.querySelectorAll<HTMLInputElement>('input[type="date"]');
         fireEvent.change(desde, { target: { value: "2026-01-01" } });
         fireEvent.change(hasta, { target: { value: "2026-01-31" } });
 
         expect(screen.getByText("Todos los estados")).toBeInTheDocument();
-        await userEvent.click(screen.getByRole("combobox"));
+        await userEvent.click(getSelects()[0]);
         const listbox = await screen.findByRole("listbox");
         await userEvent.click(within(listbox).getByRole("option", { name: "Pendiente" }));
         await userEvent.click(within(listbox).getByRole("option", { name: "Finalizada" }));
         await userEvent.keyboard("{Escape}");
-        expect(screen.getByRole("combobox")).toHaveTextContent("Pendiente, Finalizada");
+        expect(getSelects()[0]).toHaveTextContent("Pendiente, Finalizada");
 
         await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
         expect(onBuscar).toHaveBeenCalledWith({
@@ -166,11 +169,12 @@ describe("SolicitudesFiltros", () => {
         await userEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
         expect(onLimpiar).toHaveBeenCalled();
         expect(screen.getByPlaceholderText("Número")).toHaveValue("");
+        expect(screen.getByLabelText("Buscar juzgado")).toHaveValue("");
     });
 
     it("busca solo por estado", async () => {
         const { onBuscar } = renderFiltros();
-        await userEvent.click(screen.getByRole("combobox"));
+        await userEvent.click(getSelects()[0]);
         await userEvent.click(await screen.findByRole("option", { name: "En Proceso" }));
         await userEvent.keyboard("{Escape}");
         await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
@@ -181,5 +185,6 @@ describe("SolicitudesFiltros", () => {
         renderFiltros(true);
         expect(screen.getByRole("button", { name: "Buscar" })).toBeDisabled();
         expect(screen.getByPlaceholderText("Número")).toBeDisabled();
+        expect(screen.getByLabelText("Buscar juzgado")).toBeDisabled();
     });
 });

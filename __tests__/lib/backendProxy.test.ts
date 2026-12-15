@@ -42,6 +42,19 @@ describe("proxyToBackend", () => {
         expect(await response.json()).toEqual({ ok: 1 });
     });
 
+    it("reenvía un FormData sin convertirlo ni fijar el Content-Type", async () => {
+        cookieGet.mockReturnValue({ value: "tok" });
+        const fetchMock = mockFetch(mockResponse({}));
+        const body = new FormData();
+        body.append("archivo", new File(["x"], "a.pdf"));
+
+        await proxyToBackend("/x", { method: "POST", body });
+
+        const init = fetchMock.mock.calls[0][1];
+        expect(init.body).toBe(body);
+        expect(init.headers).toEqual({ Authorization: "Bearer tok" });
+    });
+
     it("no envía cuerpo ni Content-Type sin body", async () => {
         cookieGet.mockReturnValue({ value: "tok" });
         const fetchMock = mockFetch(mockResponse({}));

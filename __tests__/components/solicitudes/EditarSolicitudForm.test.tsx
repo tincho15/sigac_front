@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import EditarSolicitudForm from "@/components/solicitudes/EditarSolicitudForm";
 import { EMPTY_ERRORS, emptyExpediente } from "@/lib/solicitudes/solicitudForm";
 import { makeDetalle } from "../../helpers/fixtures";
+import { elegirJuzgado, getSelects } from "../../helpers/juzgados";
 import { navigationState, resetNavigation, router } from "../../helpers/navigation";
 
 vi.mock("next/navigation", () => import("../../helpers/navigation"));
+vi.mock("@/hooks/useJuzgados", () => import("../../helpers/juzgados"));
 
 const expediente = { ...emptyExpediente(), id_expediente: 10, ubicacion: "SS.7.83, año 2020", iue: "2-1/2024", id_juzgado: "5" };
 
@@ -90,7 +92,13 @@ describe("EditarSolicitudForm", () => {
         await userEvent.type(screen.getByPlaceholderText("Observaciones (opcional)"), "o");
         expect(hook.handleExpedienteChange).toHaveBeenCalledWith(expediente.key, "observaciones", "o");
 
-        const [estado, tipo] = screen.getAllByRole("combobox");
+        expect(screen.getByLabelText("Buscar juzgado")).toHaveValue("Juzgado Letrado de Paz");
+        await userEvent.clear(screen.getByLabelText("Buscar juzgado"));
+        expect(hook.handleExpedienteChange).toHaveBeenCalledWith(expediente.key, "id_juzgado", "");
+        await elegirJuzgado(userEvent.setup(), "apel penal");
+        expect(hook.handleExpedienteChange).toHaveBeenCalledWith(expediente.key, "id_juzgado", "6");
+
+        const [estado, tipo] = getSelects();
         await userEvent.click(estado);
         await userEvent.click(await screen.findByRole("option", { name: "Finalizada" }));
         expect(hook.handleEstadoChange).toHaveBeenCalledWith(3);
@@ -154,7 +162,7 @@ describe("EditarSolicitudForm", () => {
         hook.errors = { solicitud: {}, expedientes: { [expediente.key]: { iue: "Formato inválido" } } };
         render(<EditarSolicitudForm />);
         expect(screen.getByText("Revisar datos")).toBeInTheDocument();
-        expect(screen.getByText("IUE 2-1/2024 · Juzgado 5")).toBeInTheDocument();
+        expect(screen.getByText("IUE 2-1/2024 · Juzgado Letrado de Paz")).toBeInTheDocument();
         await userEvent.click(screen.getByText("Expediente 1"));
         expect(hook.toggleExpediente).toHaveBeenCalledWith(expediente.key, true);
     });
