@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Alert, Box, Button, CircularProgress, Paper, Typography } from "@mui/material";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -9,6 +10,7 @@ import { cardSx, secondaryButtonSx } from "@/components/solicitudes/SolicitudFor
 import ArchivoCard from "@/components/transferencias/ArchivoCard";
 import DatosTransferenciaCard from "@/components/transferencias/DatosTransferenciaCard";
 import ExpedientesCard from "@/components/transferencias/ExpedientesCard";
+import { TRANSFERENCIAS_PATH } from "@/config/transferencias";
 import useNuevaTransferencia from "@/hooks/useNuevaTransferencia";
 
 function Lista({ items }: { items: string[] }) {
@@ -94,13 +96,23 @@ export default function NuevaTransferenciaForm() {
                             {creada.expedientes.length === 1 ? "expediente" : "expedientes"} de{" "}
                             {creada.juzgado.nombre}. Recibió: {creada.usuario_receptor}.
                         </Typography>
-                        <Button
-                            variant="contained"
-                            onClick={reiniciar}
-                            sx={{ py: 1.2, px: 3, borderRadius: 3, boxShadow: "none" }}
-                        >
-                            Cargar otra transferencia
-                        </Button>
+                        <Box sx={{ display: "flex", gap: 1.5, justifyContent: "center", flexWrap: "wrap" }}>
+                            <Button
+                                component={Link}
+                                href={TRANSFERENCIAS_PATH}
+                                variant="outlined"
+                                sx={{ py: 1.2, px: 3, borderRadius: 3 }}
+                            >
+                                Ir al listado
+                            </Button>
+                            <Button
+                                variant="contained"
+                                onClick={reiniciar}
+                                sx={{ py: 1.2, px: 3, borderRadius: 3, boxShadow: "none" }}
+                            >
+                                Cargar otra transferencia
+                            </Button>
+                        </Box>
                     </Paper>
                 ) : !extraccion ? (
                     <>

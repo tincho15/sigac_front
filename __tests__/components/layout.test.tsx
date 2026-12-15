@@ -72,6 +72,7 @@ describe("Sidebar", () => {
 
         expect(screen.getByRole("link", { name: "Métricas" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Solicitudes" })).toHaveClass("Mui-selected");
+        expect(screen.getByRole("link", { name: "Transferencias" })).toHaveAttribute("href", "/transferencias");
         expect(screen.getByRole("link", { name: "Usuarios" })).not.toHaveClass("Mui-selected");
         expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
         expect(screen.getByText("Administrador")).toBeInTheDocument();

@@ -2,7 +2,7 @@ import type { AuthUser } from "@/components/auth/AuthContext";
 import type { Solicitud } from "@/services/solicitudes/solicitudService";
 import type { SolicitudDetalle } from "@/types/solicitud";
 import type { Testigo } from "@/types/testigo";
-import type { ExtraccionTransferencia } from "@/types/transferencia";
+import type { ExtraccionTransferencia, TransferenciaListItem } from "@/types/transferencia";
 
 export function makeUser(overrides: Partial<AuthUser> = {}): AuthUser {
     return {
@@ -134,6 +134,20 @@ export function makeTestigo(overrides: Partial<Testigo> = {}): Testigo {
         },
         generado_por: { id_usuario: 1, nombre: "Ana Pérez" },
         fecha_generacion: "2026-01-20T10:00:00.000Z",
+        ...overrides,
+    };
+}
+
+export function makeTransferenciaListItem(
+    overrides: Partial<TransferenciaListItem> = {}
+): TransferenciaListItem {
+    return {
+        id_transferencia: 1,
+        fecha: "2024-05-10T15:00:00.000Z",
+        usuario_receptor: "Bruno Díaz",
+        juzgado: { id_juzgado: 4, numero: "1", nombre: "Juzgado Civil" },
+        registrada_por: { id_usuario: 1, nombre: "Ana Pérez" },
+        cantidad_expedientes: 3,
         ...overrides,
     };
 }
