@@ -136,6 +136,7 @@ describe("revisión", () => {
             expedientes: [{ iue: "2-1/2020", ficha: "F-1", nro_archivo: undefined, observaciones: undefined }],
         });
 
+        expect(screen.getByRole("link", { name: "Ir al listado" })).toHaveAttribute("href", "/transferencias");
         await user.click(screen.getByRole("button", { name: "Cargar otra transferencia" }));
         expect(screen.getByText("Arrastre el archivo hasta aquí")).toBeInTheDocument();
     });

@@ -1,8 +1,10 @@
-import { SessionExpiredError } from "@/services/solicitudes/solicitudService";
+import { SessionExpiredError, tieneValor } from "@/services/solicitudes/solicitudService";
 import type {
     ExtraccionTransferencia,
+    FiltrosTransferencias,
     NuevaTransferencia,
     TransferenciaCreada,
+    TransferenciasResponse,
 } from "@/types/transferencia";
 
 type ErrorResponse = {
@@ -74,4 +76,40 @@ export function createTransferencia(
         },
         "No se pudo registrar la transferencia."
     );
+}
+
+// Listado de transferencias (CU-22), de la más reciente a la más antigua.
+// Solo se envían los filtros con valor: el backend rechaza parámetros vacíos.
+export async function getTransferencias(
+    page = 1,
+    limit = 10,
+    filtros: FiltrosTransferencias = {}
+): Promise<TransferenciasResponse> {
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+    });
+
+    for (const [clave, valor] of Object.entries(filtros)) {
+        if (tieneValor(valor)) {
+            params.set(clave, String(valor));
+        }
+    }
+
+    const response = await fetch(`/api/transferencias?${params.toString()}`, {
+        method: "GET",
+        cache: "no-store",
+    });
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: TransferenciasResponse | null = await response.json().catch(() => null);
+
+    if (!response.ok || data?.status !== "success" || !Array.isArray(data.transferencias)) {
+        throw new Error("No se pudieron cargar las transferencias.");
+    }
+
+    return data;
 }

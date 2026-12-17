@@ -43,3 +43,29 @@ export type TransferenciaCreada = {
     juzgado: JuzgadoResumen;
     expedientes: { id_expediente: number }[];
 };
+
+// Fila del listado de transferencias (GET /transferencias, CU-22)
+export type TransferenciaListItem = {
+    id_transferencia: number;
+    fecha: string;
+    usuario_receptor: string;
+    juzgado: JuzgadoResumen;
+    registrada_por: { id_usuario: number; nombre: string };
+    cantidad_expedientes: number;
+};
+
+// Filtros del listado. Fechas YYYY-MM-DD, ambas inclusivas
+export type FiltrosTransferencias = {
+    id_juzgado?: number;
+    fecha_desde?: string;
+    fecha_hasta?: string;
+};
+
+export type TransferenciasResponse = {
+    status: string;
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    transferencias: TransferenciaListItem[];
+};

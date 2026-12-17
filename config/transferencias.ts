@@ -1,5 +1,7 @@
-// No hay listado todavía: el gateway no expone GET /transferencias. Cuando exista, el
-// menú debe llevar al listado y esta página quedar como "Cargar transferencia" (CU-15)
+// Listado de transferencias (CU-22): adonde lleva el menú
+export const TRANSFERENCIAS_PATH = "/transferencias";
+
+// Carga de una transferencia (CU-15), desde el botón del listado
 export const NEW_TRANSFERENCIA_PATH = "/transferencias/nueva";
 
 // Límites de validación del gateway (src/middlewares/upload.middleware.js y
