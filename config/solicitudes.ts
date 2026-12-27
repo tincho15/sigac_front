@@ -32,3 +32,14 @@ export const ESTADO_TESTIGOS = "En Proceso";
 // Las solicitudes en estos estados no se pueden editar (el backend responde 409):
 // para corregirlas primero hay que reabrirlas cambiando su estado
 export const ESTADOS_FINALES = ["Finalizada", "Cancelada"];
+
+// Carga de una solicitud desde su documento (CU-07). Mismos límites que el gateway
+// (src/middlewares/upload.middleware.js): un PDF, un ODT o hasta 10 fotos, de hasta 10 MB
+export const EXTRACCION_LIMITS = {
+    ARCHIVO_MAX_MB: 10,
+    MAX_FOTOS: 10,
+} as const;
+
+// El gateway reconoce el formato por el contenido; la extensión solo ayuda a elegir bien
+export const FOTO_EXTENSIONES = [".jpg", ".jpeg", ".png"];
+export const DOCUMENTO_EXTENSIONES = [".pdf", ".odt"];

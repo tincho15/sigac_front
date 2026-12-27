@@ -117,7 +117,7 @@ describe("NuevaSolicitudForm", () => {
         const user = userEvent.setup();
         render(<NuevaSolicitudForm />);
         await user.click(screen.getByRole("button", { name: "Cargar por foto" }));
-        await user.click(screen.getByRole("button", { name: "Cargar por PDF" }));
+        await user.click(screen.getByRole("button", { name: "Cargar por PDF u ODT" }));
         await user.click(screen.getByRole("button", { name: "Cancelar" }));
         expect(router.push).toHaveBeenCalledWith("/solicitudes");
     });

@@ -1,4 +1,4 @@
-import type { SolicitudDetalle } from "@/types/solicitud";
+import type { DocumentoExtraido, ExtraccionSolicitud, SolicitudDetalle } from "@/types/solicitud";
 import type { Testigo } from "@/types/testigo";
 
 export type Solicitud = {
@@ -305,11 +305,19 @@ export type NuevoExpediente = {
     observaciones?: string;
 };
 
+// Expediente ya registrado, que se vincula por su id (p. ej. reconocido al leer el documento)
+export type ExpedienteRegistrado = {
+    id_expediente: number;
+    observaciones?: string;
+};
+
 export type NuevaSolicitud = {
     id_tipo: number;
     origen: string;
     observaciones?: string;
-    expedientes: NuevoExpediente[];
+    expedientes: (NuevoExpediente | ExpedienteRegistrado)[];
+    // Si se cargó desde un documento: el que devolvió extraerSolicitud
+    documento?: DocumentoExtraido;
 };
 
 export type SolicitudCreada = {
@@ -411,6 +419,50 @@ export async function getMetricasSolicitudes(
             || "No se pudieron obtener las métricas.";
 
         throw new SolicitudServiceError(message, response.ok ? 502 : response.status);
+    }
+
+    return data;
+}
+
+// Lee el documento de una solicitud (un PDF, un ODT o las fotos del formulario) y
+// devuelve un borrador para revisar (CU-07). No guarda nada. Con signal se puede cancelar
+export async function extraerSolicitud(
+    archivos: File[],
+    signal?: AbortSignal
+): Promise<ExtraccionSolicitud> {
+    const formData = new FormData();
+    for (const archivo of archivos) {
+        formData.append("archivos", archivo);
+    }
+
+    let response: Response;
+    try {
+        response = await fetch("/api/solicitudes/extraccion", {
+            method: "POST",
+            body: formData,
+            signal,
+        });
+    } catch (error) {
+        // Cancelada por el usuario: quien llama la distingue por su signal
+        if (signal?.aborted) throw error;
+        throw new Error("No se pudo conectar con el servidor.");
+    }
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    const data: (ExtraccionSolicitud & ErrorResponse) | null = await response
+        .json()
+        .catch(() => null);
+
+    if (!response.ok || !data) {
+        throw new Error(
+            data?.errors?.join(". ")
+                || data?.message
+                || data?.error
+                || "No se pudo leer el documento. Por favor, intente nuevamente."
+        );
     }
 
     return data;

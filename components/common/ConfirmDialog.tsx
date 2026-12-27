@@ -62,6 +62,8 @@ export default function ConfirmDialog({
         >
             <DialogContent
                 sx={{
+                    // Siempre se ve completo: si no entra en la pantalla, se desplaza el diálogo entero
+                    overflowY: "visible",
                     px: { xs: 2, sm: 2.5 },
                     pt: { xs: 2.5, sm: 3.5 },
                     pb: { xs: 1, sm: 2 },
@@ -130,7 +132,7 @@ export default function ConfirmDialog({
                     sx={{
                         flex: 1,
                         minWidth: 0,
-                        height: 44,
+                        minHeight: 44,
                         borderRadius: 3,
                         bgcolor: "grey.200",
                         color: "text.primary",
@@ -153,7 +155,7 @@ export default function ConfirmDialog({
                     sx={{
                         flex: 1,
                         minWidth: 0,
-                        height: 44,
+                        minHeight: 44,
                         borderRadius: 3,
                         fontWeight: 600,
                         boxShadow: "none",
