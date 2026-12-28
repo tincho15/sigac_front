@@ -10,6 +10,9 @@ export type ExpedienteFormData = {
     id_expediente?: number;
     // Solo en la edición: ubicación física, que no se modifica desde el formulario
     ubicacion?: string | null;
+    // Solo en el alta desde un documento: expediente ya registrado que se reconoció.
+    // Se envía por su id mientras no se cambien sus identificadores
+    id_registrado?: number;
     iue: string;
     ficha: string;
     nro_archivo: string;

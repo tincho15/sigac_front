@@ -15,10 +15,28 @@ import {
     type SolicitudField,
     type SolicitudFormData,
 } from "@/lib/solicitudes/solicitudForm";
+import { formularioVacio, type ResultadoExtraccion } from "@/lib/solicitudes/extraccion";
 import {
     createSolicitud,
     SessionExpiredError,
+    type ExpedienteRegistrado,
+    type NuevoExpediente,
 } from "@/services/solicitudes/solicitudService";
+import type { DocumentoExtraido } from "@/types/solicitud";
+
+// Los expedientes reconocidos al leer el documento se vinculan por su id
+function toExpedienteAlta(
+    expediente: ExpedienteFormData
+): NuevoExpediente | ExpedienteRegistrado {
+    if (expediente.id_registrado === undefined) {
+        return toNuevoExpediente(expediente);
+    }
+
+    return {
+        id_expediente: expediente.id_registrado,
+        observaciones: optional(expediente.observaciones),
+    };
+}
 
 export default function useNuevaSolicitudForm() {
     const { logout } = useAuth();
@@ -35,6 +53,8 @@ export default function useNuevaSolicitudForm() {
     const [errors, setErrors] = useState<FormErrors>(EMPTY_ERRORS);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
+    // Documento del que se cargaron los datos, si se usó (CU-07)
+    const [documento, setDocumento] = useState<DocumentoExtraido | null>(null);
 
     // Evita envíos duplicados por doble clic antes de que se re-renderice
     const submittingRef = useRef(false);
@@ -55,6 +75,7 @@ export default function useNuevaSolicitudForm() {
             setErrors(EMPTY_ERRORS);
             setIsSubmitting(false);
             setSubmitError("");
+            setDocumento(null);
         };
     }, []);
 
@@ -72,9 +93,17 @@ export default function useNuevaSolicitudForm() {
     const handleExpedienteChange = useCallback(
         (key: number, field: ExpedienteField, value: string) => {
             setExpedientes((prev) =>
-                prev.map((item) =>
-                    item.key === key ? { ...item, [field]: value } : item
-                )
+                prev.map((item) => {
+                    if (item.key !== key) return item;
+
+                    const actualizado = { ...item, [field]: value };
+                    // Si se corrige un identificador o el juzgado de uno reconocido, ya
+                    // no se sabe si es el mismo: se envía por sus datos y el backend lo busca
+                    if (field !== "observaciones") {
+                        delete actualizado.id_registrado;
+                    }
+                    return actualizado;
+                })
             );
             setErrors((prev) => {
                 const current = prev.expedientes[key];
@@ -120,6 +149,17 @@ export default function useNuevaSolicitudForm() {
         });
     }, []);
 
+    // Vuelca en el formulario lo leído del documento de la solicitud
+    const cargarExtraccion = useCallback((resultado: ResultadoExtraccion) => {
+        setFormData(resultado.formData);
+        setExpedientes(resultado.expedientes);
+        setExpandedKey(resultado.expedientes[0]?.key ?? null);
+        setErrors(EMPTY_ERRORS);
+        setDocumento(resultado.documento);
+    }, []);
+
+    const estaVacio = () => formularioVacio(formData, expedientes);
+
     const validateForm = () => {
         const formErrors = validateSolicitudForm(formData, expedientes);
         const expedienteErrors = formErrors.expedientes;
@@ -148,7 +188,8 @@ export default function useNuevaSolicitudForm() {
                 id_tipo: formData.id_tipo as number,
                 origen: formData.origen.trim(),
                 observaciones: optional(formData.observaciones),
-                expedientes: expedientes.map(toNuevoExpediente),
+                expedientes: expedientes.map(toExpedienteAlta),
+                ...(documento && { documento }),
             });
 
             // isSubmitting queda en true: el spinner sigue visible hasta
@@ -193,5 +234,7 @@ export default function useNuevaSolicitudForm() {
         removeExpediente,
         handleSubmit,
         clearSubmitError,
+        cargarExtraccion,
+        estaVacio,
     };
 }

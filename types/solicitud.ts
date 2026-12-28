@@ -84,3 +84,59 @@ export type SolicitudDetalle = {
     documentos: DocumentoSolicitud[];
     historial: HistorialSolicitud[];
 };
+
+// Respuesta de POST /solicitudes/extraccion (CU-07): lo leído del documento de una
+// solicitud, sin guardar nada (Backend/src/services/solicitud-extraccion.service.js)
+
+// Se reenvía tal cual al registrar la solicitud: queda en sus documentos
+export type DocumentoExtraido = {
+    tipo_documento: string;
+    datos_extraidos?: string;
+    confianza_ocr?: string;
+};
+
+// Con la forma del alta: los ya registrados van por id_expediente
+export type ExpedienteBorrador =
+    | { id_expediente: number; observaciones?: string }
+    | {
+          iue?: string;
+          ficha?: string;
+          nro_archivo?: string;
+          id_juzgado?: number;
+          observaciones?: string;
+      };
+
+export type ExtraccionSolicitud = {
+    metodo: string | null;
+    borrador: {
+        id_tipo?: number;
+        origen?: string;
+        observaciones?: string;
+        expedientes: ExpedienteBorrador[];
+    };
+    documento: DocumentoExtraido;
+    fecha_extraida: string | null;
+    juzgado_extraido: string | null;
+    departamento_extraido: string | null;
+    // Cada juzgado que nombra el documento, identificado o con sugerencias
+    juzgados: {
+        texto: string | null;
+        id_juzgado: number | null;
+        cantidad_expedientes: number;
+        sugeridos: { id_juzgado: number; nombre: string }[];
+    }[];
+    // En el orden del borrador: lo que se leyó de cada uno y su confianza (0 a 1)
+    expedientes: {
+        id_expediente: number | null;
+        iue: string | null;
+        ficha: string | null;
+        nro_archivo: string | null;
+        juzgado: string | null;
+        id_juzgado: number | null;
+        observaciones: string | null;
+        confianza: Record<string, number | null>;
+    }[];
+    // Los que se refieren a un expediente empiezan con "expedientes[<índice>]"
+    errores: string[];
+    advertencias: string[];
+};

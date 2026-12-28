@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
     SessionExpiredError,
     SolicitudServiceError,
     asignarSolicitud,
     createSolicitud,
+    extraerSolicitud,
     getMetricasSolicitudes,
     getSolicitudDetalle,
     getSolicitudes,
@@ -287,5 +288,54 @@ describe("getMetricasSolicitudes", () => {
 
         mockFetch(mockResponse(null, { status: 500, json: false }));
         await expectServiceError(getMetricasSolicitudes(), "No se pudieron obtener las métricas.", 500);
+    });
+});
+
+describe("extraerSolicitud", () => {
+    const fotos = [new File(["x"], "a.jpg"), new File(["y"], "b.jpg")];
+
+    it("envía los archivos y devuelve el borrador", async () => {
+        const extraccion = { borrador: { expedientes: [] }, errores: [], advertencias: [] };
+        const fetchMock = mockFetch(mockResponse(extraccion));
+        const controller = new AbortController();
+
+        expect(await extraerSolicitud(fotos, controller.signal)).toEqual(extraccion);
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe("/api/solicitudes/extraccion");
+        expect(init.method).toBe("POST");
+        expect(init.signal).toBe(controller.signal);
+        expect((init.body as FormData).getAll("archivos")).toHaveLength(2);
+    });
+
+    it("lanza SessionExpiredError con 401", async () => {
+        mockFetch(mockResponse({}, { status: 401 }));
+        await expect(extraerSolicitud(fotos)).rejects.toBeInstanceOf(SessionExpiredError);
+    });
+
+    it("lanza el mensaje que corresponda", async () => {
+        mockFetch(mockResponse({ errors: ["a", "b"] }, { status: 400 }));
+        await expect(extraerSolicitud(fotos)).rejects.toThrow("a. b");
+
+        mockFetch(mockResponse({ message: "No se pudo leer" }, { status: 422 }));
+        await expect(extraerSolicitud(fotos)).rejects.toThrow("No se pudo leer");
+
+        mockFetch(mockResponse({ error: "Prohibido" }, { status: 403 }));
+        await expect(extraerSolicitud(fotos)).rejects.toThrow("Prohibido");
+
+        mockFetch(mockResponse(null, { status: 502, json: false }));
+        await expect(extraerSolicitud(fotos)).rejects.toThrow(
+            "No se pudo leer el documento. Por favor, intente nuevamente."
+        );
+    });
+
+    it("informa si no hay conexión y deja pasar la cancelación", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+        await expect(extraerSolicitud(fotos)).rejects.toThrow("No se pudo conectar con el servidor.");
+
+        const controller = new AbortController();
+        controller.abort();
+        const cancelada = new DOMException("Cancelada", "AbortError");
+        vi.stubGlobal("fetch", vi.fn().mockRejectedValue(cancelada));
+        await expect(extraerSolicitud(fotos, controller.signal)).rejects.toBe(cancelada);
     });
 });

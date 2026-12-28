@@ -9,14 +9,17 @@ import {
     Snackbar,
     Typography,
 } from "@mui/material";
-import PhotoCameraRoundedIcon from "@mui/icons-material/PhotoCameraRounded";
-import PictureAsPdfRoundedIcon from "@mui/icons-material/PictureAsPdfRounded";
 import { useRouter } from "next/navigation";
+import {
+    BotonesCargaDocumento,
+    EstadoCargaDocumento,
+} from "@/components/solicitudes/CargaDocumento";
 import {
     DatosSolicitudCard,
     ExpedientesCard,
     secondaryButtonSx,
 } from "@/components/solicitudes/SolicitudFormSections";
+import useExtraccionSolicitud from "@/hooks/useExtraccionSolicitud";
 import useNuevaSolicitudForm from "@/hooks/useNuevaSolicitudForm";
 import { SOLICITUDES_PATH } from "@/config/solicitudes";
 
@@ -37,7 +40,13 @@ export default function NuevaSolicitudForm() {
         removeExpediente,
         handleSubmit,
         clearSubmitError,
+        cargarExtraccion,
+        estaVacio,
     } = useNuevaSolicitudForm();
+
+    // Carga desde el documento de la solicitud (CU-07)
+    const extraccion = useExtraccionSolicitud({ estaVacio, onAplicar: cargarExtraccion });
+    const ocupado = isSubmitting || extraccion.leyendo;
 
     return (
         <Box sx={{ maxWidth: 980, mx: "auto", py: { xs: 2, md: 4 } }}>
@@ -71,31 +80,7 @@ export default function NuevaSolicitudForm() {
                 </Box>
 
                 {/* Carga automática a partir de un documento */}
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<PhotoCameraRoundedIcon />}
-                        disabled={isSubmitting}
-                        onClick={() => {
-                            // TODO: cargar la solicitud a partir de una foto (extracción con sigac_extractor)
-                        }}
-                        sx={secondaryButtonSx}
-                    >
-                        Cargar por foto
-                    </Button>
-
-                    <Button
-                        variant="outlined"
-                        startIcon={<PictureAsPdfRoundedIcon />}
-                        disabled={isSubmitting}
-                        onClick={() => {
-                            // TODO: cargar la solicitud a partir de un PDF (extracción con sigac_extractor)
-                        }}
-                        sx={secondaryButtonSx}
-                    >
-                        Cargar por PDF
-                    </Button>
-                </Box>
+                <BotonesCargaDocumento disabled={ocupado} onArchivos={extraccion.leer} />
             </Box>
 
             <Box
@@ -112,6 +97,18 @@ export default function NuevaSolicitudForm() {
                 }}
                 sx={{ display: "flex", flexDirection: "column", gap: 3 }}
             >
+                <EstadoCargaDocumento
+                    leyendo={extraccion.leyendo}
+                    error={extraccion.error}
+                    pendiente={extraccion.pendiente}
+                    avisos={extraccion.avisos}
+                    onCancelar={extraccion.cancelar}
+                    onConfirmar={extraccion.confirmar}
+                    onDescartar={extraccion.descartar}
+                    onCerrarError={extraccion.cerrarError}
+                    onCerrarAvisos={extraccion.cerrarAvisos}
+                />
+
                 <DatosSolicitudCard
                     formData={formData}
                     errors={errors.solicitud}
@@ -153,7 +150,7 @@ export default function NuevaSolicitudForm() {
                     <Button
                         variant="contained"
                         type="submit"
-                        disabled={isSubmitting}
+                        disabled={ocupado}
                         aria-busy={isSubmitting}
                         startIcon={
                             isSubmitting ? (
