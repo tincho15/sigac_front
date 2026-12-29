@@ -14,6 +14,7 @@ import {
     BotonesCargaDocumento,
     EstadoCargaDocumento,
 } from "@/components/solicitudes/CargaDocumento";
+import JuzgadosPorElegir from "@/components/solicitudes/JuzgadosPorElegir";
 import {
     DatosSolicitudCard,
     ExpedientesCard,
@@ -42,6 +43,9 @@ export default function NuevaSolicitudForm() {
         clearSubmitError,
         cargarExtraccion,
         estaVacio,
+        confirmarLectura,
+        elegirJuzgado,
+        juzgadosPorElegir,
     } = useNuevaSolicitudForm();
 
     // Carga desde el documento de la solicitud (CU-07)
@@ -117,6 +121,12 @@ export default function NuevaSolicitudForm() {
                     onChange={handleChange}
                 />
 
+                <JuzgadosPorElegir
+                    juzgados={juzgadosPorElegir}
+                    disabled={ocupado}
+                    onElegir={elegirJuzgado}
+                />
+
                 <ExpedientesCard
                     expedientes={expedientes}
                     expandedKey={expandedKey}
@@ -127,6 +137,7 @@ export default function NuevaSolicitudForm() {
                     onToggle={toggleExpediente}
                     onChange={handleExpedienteChange}
                     onRemove={removeExpediente}
+                    onConfirmarLectura={confirmarLectura}
                 />
 
                 {/* Botones */}

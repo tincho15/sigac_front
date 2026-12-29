@@ -1,9 +1,12 @@
 import { EXTRACCION_LIMITS } from "@/config/solicitudes";
 import {
     emptyExpediente,
+    type CampoIdentificador,
     type ExpedienteFormData,
+    type LecturaExpediente,
     type SolicitudFormData,
 } from "@/lib/solicitudes/solicitudForm";
+import type { JuzgadoResumen } from "@/types/juzgado";
 import type { DocumentoExtraido, ExtraccionSolicitud } from "@/types/solicitud";
 
 // Carga de una solicitud a partir de su documento (CU-07): fotos, PDF u ODT.
@@ -14,9 +17,29 @@ export type ResultadoExtraccion = {
     formData: SolicitudFormData;
     expedientes: ExpedienteFormData[];
     documento: DocumentoExtraido;
+    // Juzgados del documento que no coinciden con uno registrado, con sus sugeridos
+    juzgadosSinIdentificar: JuzgadoSinIdentificar[];
     errores: string[];
     advertencias: string[];
 };
+
+export type JuzgadoSinIdentificar = {
+    // Como figura en el documento (null si no lo indica)
+    texto: string | null;
+    sugeridos: JuzgadoResumen[];
+};
+
+// Uno que todavía falta elegir, con cuántos expedientes sin juzgado tiene
+export type JuzgadoPorElegir = JuzgadoSinIdentificar & { cantidad: number };
+
+// Por debajo de esta confianza, un dato leído se marca para revisarlo (mismo umbral que el
+// gateway, src/utils/borrador.js)
+export const UMBRAL_CONFIANZA = 0.8;
+
+const IDENTIFICADORES: CampoIdentificador[] = ["iue", "ficha", "nro_archivo"];
+
+// Los errores del juzgado se resuelven eligiéndolo (ver JuzgadoPorElegir), no en la lista
+const ERROR_DE_JUZGADO = /^id_juzgado:/;
 
 const MENSAJE_DE_EXPEDIENTE = /^expedientes\[(\d+)\](?:\.(\w+))?:?\s*(.*)$/;
 
@@ -56,7 +79,7 @@ export function describirMensaje(mensaje: string) {
 export function desdeExtraccion(extraccion: ExtraccionSolicitud): ResultadoExtraccion {
     const { borrador } = extraccion;
 
-    const expedientes = extraccion.expedientes.map((leido, indice) => {
+    const expedientes = extraccion.expedientes.map((leido, indice): ExpedienteFormData => {
         const enBorrador = borrador.expedientes[indice];
         const registrado =
             enBorrador && "id_expediente" in enBorrador ? enBorrador.id_expediente : undefined;
@@ -69,6 +92,7 @@ export function desdeExtraccion(extraccion: ExtraccionSolicitud): ResultadoExtra
             nro_archivo: leido.nro_archivo ?? "",
             id_juzgado: leido.id_juzgado === null ? "" : String(leido.id_juzgado),
             observaciones: enBorrador?.observaciones ?? leido.observaciones ?? "",
+            lectura: lecturaDe(leido),
         };
     });
 
@@ -81,9 +105,65 @@ export function desdeExtraccion(extraccion: ExtraccionSolicitud): ResultadoExtra
         // Sin expedientes leídos, una fila vacía para completar a mano
         expedientes: expedientes.length > 0 ? expedientes : [emptyExpediente()],
         documento: extraccion.documento,
-        errores: extraccion.errores.map(describirMensaje),
+        juzgadosSinIdentificar: extraccion.juzgados
+            .filter((juzgado) => juzgado.id_juzgado === null)
+            .map(({ texto, sugeridos }) => ({ texto, sugeridos })),
+        errores: extraccion.errores
+            .filter((mensaje) => !ERROR_DE_JUZGADO.test(mensaje))
+            .map(describirMensaje),
         advertencias: extraccion.advertencias.map(describirMensaje),
     };
+}
+
+// Lo que se leyó de un expediente y conviene revisar: su juzgado y sus datos dudosos
+function lecturaDe(leido: ExtraccionSolicitud["expedientes"][number]): LecturaExpediente {
+    const dudosos: LecturaExpediente["dudosos"] = {};
+    for (const campo of IDENTIFICADORES) {
+        const confianza = leido.confianza[campo];
+        if (leido[campo] !== null && typeof confianza === "number" && confianza < UMBRAL_CONFIANZA) {
+            dudosos[campo] = confianza;
+        }
+    }
+    return { juzgado: leido.juzgado, dudosos };
+}
+
+// Los juzgados sin identificar que todavía tienen expedientes sin juzgado. Si el usuario
+// ya los eligió (de una vez o en cada expediente), dejan de mostrarse
+export function juzgadosPorElegir(
+    juzgados: JuzgadoSinIdentificar[],
+    expedientes: ExpedienteFormData[]
+): JuzgadoPorElegir[] {
+    return juzgados
+        .map((juzgado) => ({
+            ...juzgado,
+            cantidad: expedientes.filter(
+                (expediente) =>
+                    expediente.lectura?.juzgado === juzgado.texto && expediente.id_juzgado === ""
+            ).length,
+        }))
+        .filter(({ cantidad }) => cantidad > 0);
+}
+
+// Completa el juzgado elegido en los expedientes de ese texto que no tienen uno
+export function aplicarJuzgado(
+    expedientes: ExpedienteFormData[],
+    texto: string | null,
+    idJuzgado: number
+): ExpedienteFormData[] {
+    return expedientes.map((expediente) =>
+        expediente.lectura?.juzgado === texto && expediente.id_juzgado === ""
+            ? { ...expediente, id_juzgado: String(idJuzgado) }
+            : expediente
+    );
+}
+
+// Quita la marca de lectura dudosa de un dato (el usuario lo corrigió o lo confirmó)
+export function sinDudoso(expediente: ExpedienteFormData, campo: string): ExpedienteFormData {
+    if (!expediente.lectura || !(campo in expediente.lectura.dudosos)) return expediente;
+
+    const dudosos = { ...expediente.lectura.dudosos };
+    delete dudosos[campo as CampoIdentificador];
+    return { ...expediente, lectura: { ...expediente.lectura, dudosos } };
 }
 
 // true si el usuario todavía no escribió nada: el documento puede completarlo sin preguntar

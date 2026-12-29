@@ -13,12 +13,24 @@ export type ExpedienteFormData = {
     // Solo en el alta desde un documento: expediente ya registrado que se reconoció.
     // Se envía por su id mientras no se cambien sus identificadores
     id_registrado?: number;
+    // Solo en el alta desde un documento: lo que informó la lectura de este expediente
+    lectura?: LecturaExpediente;
     iue: string;
     ficha: string;
     nro_archivo: string;
     // ID del juzgado elegido, o vacío si no se eligió
     id_juzgado: string;
     observaciones: string;
+};
+
+export type CampoIdentificador = "iue" | "ficha" | "nro_archivo";
+
+export type LecturaExpediente = {
+    // Juzgado tal como figura en el documento: los que no se identificaron se eligen una
+    // sola vez para todos sus expedientes
+    juzgado: string | null;
+    // Identificadores leídos con baja confianza (0 a 1) que el usuario todavía no revisó
+    dudosos: Partial<Record<CampoIdentificador, number>>;
 };
 
 export type ExpedienteField =

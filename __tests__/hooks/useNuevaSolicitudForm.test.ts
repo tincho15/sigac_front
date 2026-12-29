@@ -237,3 +237,80 @@ describe("useNuevaSolicitudForm con un documento", () => {
         expect(result.current.expandedKey).toBeNull();
     });
 });
+
+describe("useNuevaSolicitudForm: revisión de lo leído", () => {
+    const sinJuzgado = () =>
+        desdeExtraccion(
+            makeExtraccionSolicitud({
+                juzgados: [
+                    {
+                        texto: "Jdo Florida",
+                        id_juzgado: null,
+                        cantidad_expedientes: 2,
+                        sugeridos: [],
+                    },
+                ],
+                expedientes: makeExtraccionSolicitud().expedientes.map((e) => ({
+                    ...e,
+                    id_expediente: null,
+                    juzgado: "Jdo Florida",
+                    id_juzgado: null,
+                })),
+                borrador: { id_tipo: 2, origen: "Florida", expedientes: [{ iue: "2-55/2019" }, { iue: "2-1/2020" }] },
+            })
+        );
+
+    it("elige el juzgado de una vez para todos sus expedientes", async () => {
+        const { result } = renderHook(() => useNuevaSolicitudForm());
+        act(() => result.current.cargarExtraccion(sinJuzgado()));
+        expect(result.current.juzgadosPorElegir).toEqual([
+            { texto: "Jdo Florida", sugeridos: [], cantidad: 2 },
+        ]);
+
+        // Con el error de juzgado obligatorio a la vista
+        await act(async () => {
+            await result.current.handleSubmit();
+        });
+        const [primero, segundo] = result.current.expedientes;
+        expect(result.current.errors.expedientes[primero.key].id_juzgado).toBeDefined();
+
+        act(() => result.current.elegirJuzgado("Jdo Florida", 6));
+
+        expect(result.current.expedientes.map((e) => e.id_juzgado)).toEqual(["6", "6"]);
+        expect(result.current.errors.expedientes[primero.key].id_juzgado).toBeUndefined();
+        expect(result.current.errors.expedientes[segundo.key].id_juzgado).toBeUndefined();
+        expect(result.current.juzgadosPorElegir).toEqual([]);
+    });
+
+    it("no toca los errores de los expedientes a los que no aplica", async () => {
+        const { result } = renderHook(() => useNuevaSolicitudForm());
+        act(() => result.current.cargarExtraccion(sinJuzgado()));
+        act(() => result.current.addExpediente());
+        await act(async () => {
+            await result.current.handleSubmit();
+        });
+        const manual = result.current.expedientes[2].key;
+
+        act(() => result.current.elegirJuzgado("Jdo Florida", 6));
+
+        expect(result.current.errors.expedientes[manual].id_juzgado).toBeDefined();
+    });
+
+    it("quita la marca de lectura dudosa al confirmar o corregir el dato", () => {
+        const { result } = renderHook(() => useNuevaSolicitudForm());
+        act(() => result.current.cargarExtraccion(desdeExtraccion(makeExtraccionSolicitud())));
+        const key = result.current.expedientes[1].key;
+        expect(result.current.expedientes[1].lectura?.dudosos).toEqual({ iue: 0.6 });
+
+        act(() => result.current.confirmarLectura(key, "iue"));
+        expect(result.current.expedientes[1].lectura?.dudosos).toEqual({});
+        expect(result.current.expedientes[1].iue).toBe("2-1/2020");
+
+        act(() =>
+            result.current.cargarExtraccion(desdeExtraccion(makeExtraccionSolicitud()))
+        );
+        const otraKey = result.current.expedientes[1].key;
+        act(() => result.current.handleExpedienteChange(otraKey, "iue", "2-10/2020"));
+        expect(result.current.expedientes[1].lectura?.dudosos).toEqual({});
+    });
+});

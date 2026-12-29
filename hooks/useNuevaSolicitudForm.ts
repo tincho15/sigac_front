@@ -15,7 +15,14 @@ import {
     type SolicitudField,
     type SolicitudFormData,
 } from "@/lib/solicitudes/solicitudForm";
-import { formularioVacio, type ResultadoExtraccion } from "@/lib/solicitudes/extraccion";
+import {
+    aplicarJuzgado,
+    formularioVacio,
+    juzgadosPorElegir,
+    sinDudoso,
+    type JuzgadoSinIdentificar,
+    type ResultadoExtraccion,
+} from "@/lib/solicitudes/extraccion";
 import {
     createSolicitud,
     SessionExpiredError,
@@ -55,6 +62,8 @@ export default function useNuevaSolicitudForm() {
     const [submitError, setSubmitError] = useState("");
     // Documento del que se cargaron los datos, si se usó (CU-07)
     const [documento, setDocumento] = useState<DocumentoExtraido | null>(null);
+    // Juzgados del documento que no se identificaron, para elegirlos de una vez
+    const [juzgadosSinIdentificar, setJuzgadosSinIdentificar] = useState<JuzgadoSinIdentificar[]>([]);
 
     // Evita envíos duplicados por doble clic antes de que se re-renderice
     const submittingRef = useRef(false);
@@ -76,6 +85,7 @@ export default function useNuevaSolicitudForm() {
             setIsSubmitting(false);
             setSubmitError("");
             setDocumento(null);
+            setJuzgadosSinIdentificar([]);
         };
     }, []);
 
@@ -96,7 +106,8 @@ export default function useNuevaSolicitudForm() {
                 prev.map((item) => {
                     if (item.key !== key) return item;
 
-                    const actualizado = { ...item, [field]: value };
+                    // Al corregir un dato leído con dudas, deja de marcarse
+                    const actualizado = { ...sinDudoso(item, field), [field]: value };
                     // Si se corrige un identificador o el juzgado de uno reconocido, ya
                     // no se sabe si es el mismo: se envía por sus datos y el backend lo busca
                     if (field !== "observaciones") {
@@ -156,7 +167,38 @@ export default function useNuevaSolicitudForm() {
         setExpandedKey(resultado.expedientes[0]?.key ?? null);
         setErrors(EMPTY_ERRORS);
         setDocumento(resultado.documento);
+        setJuzgadosSinIdentificar(resultado.juzgadosSinIdentificar);
     }, []);
+
+    // El usuario revisó un dato leído con dudas y es correcto
+    const confirmarLectura = useCallback((key: number, field: ExpedienteField) => {
+        setExpedientes((prev) =>
+            prev.map((item) => (item.key === key ? sinDudoso(item, field) : item))
+        );
+    }, []);
+
+    // Completa el juzgado elegido en todos los expedientes de ese juzgado sin uno
+    const elegirJuzgado = useCallback(
+        (texto: string | null, idJuzgado: number) => {
+            const actualizados = aplicarJuzgado(expedientes, texto, idJuzgado);
+            const keys = new Set(
+                actualizados.filter((item, i) => item !== expedientes[i]).map((item) => item.key)
+            );
+
+            setExpedientes(actualizados);
+            // Ya tienen juzgado: se quita su error de "campo obligatorio"
+            setErrors((errores) => ({
+                ...errores,
+                expedientes: Object.fromEntries(
+                    Object.entries(errores.expedientes).map(([key, itemErrors]) => [
+                        key,
+                        keys.has(Number(key)) ? { ...itemErrors, id_juzgado: undefined } : itemErrors,
+                    ])
+                ),
+            }));
+        },
+        [expedientes]
+    );
 
     const estaVacio = () => formularioVacio(formData, expedientes);
 
@@ -236,5 +278,8 @@ export default function useNuevaSolicitudForm() {
         clearSubmitError,
         cargarExtraccion,
         estaVacio,
+        confirmarLectura,
+        elegirJuzgado,
+        juzgadosPorElegir: juzgadosPorElegir(juzgadosSinIdentificar, expedientes),
     };
 }

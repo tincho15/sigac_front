@@ -234,6 +234,8 @@ type ExpedientesCardProps = {
     onToggle: (key: number, expanded: boolean) => void;
     onChange: (key: number, field: ExpedienteField, value: string) => void;
     onRemove: (key: number) => void;
+    // Solo en el alta desde un documento: confirmar un dato leído con dudas
+    onConfirmarLectura?: (key: number, field: ExpedienteField) => void;
 };
 
 // Lista de expedientes de la solicitud, en acordeón
@@ -247,6 +249,7 @@ export function ExpedientesCard({
     onToggle,
     onChange,
     onRemove,
+    onConfirmarLectura,
 }: ExpedientesCardProps) {
     const canAddExpediente = expedientes.length < SOLICITUD_LIMITS.MAX_EXPEDIENTES;
 
@@ -304,6 +307,7 @@ export function ExpedientesCard({
                         onToggle={onToggle}
                         onChange={onChange}
                         onRemove={onRemove}
+                        onConfirmarLectura={onConfirmarLectura}
                     />
                 ))}
 
