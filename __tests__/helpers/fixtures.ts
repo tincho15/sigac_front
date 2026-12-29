@@ -1,7 +1,7 @@
 import type { AuthUser } from "@/components/auth/AuthContext";
 import type { Solicitud } from "@/services/solicitudes/solicitudService";
 import type { ExpedienteListItem } from "@/types/expediente";
-import type { SolicitudDetalle } from "@/types/solicitud";
+import type { ExtraccionSolicitud, SolicitudDetalle } from "@/types/solicitud";
 import type { Testigo } from "@/types/testigo";
 import type { ExtraccionTransferencia, TransferenciaListItem } from "@/types/transferencia";
 
@@ -160,6 +160,60 @@ export function makeTransferenciaListItem(
         juzgado: { id_juzgado: 4, numero: "1", nombre: "Juzgado Civil" },
         registrada_por: { id_usuario: 1, nombre: "Ana Pérez" },
         cantidad_expedientes: 3,
+        ...overrides,
+    };
+}
+
+export function makeExtraccionSolicitud(
+    overrides: Partial<ExtraccionSolicitud> = {}
+): ExtraccionSolicitud {
+    return {
+        metodo: "ocr",
+        borrador: {
+            id_tipo: 2,
+            origen: "Juzgado Civil",
+            observaciones: "Urgente",
+            expedientes: [
+                { id_expediente: 8, observaciones: "Caja 3" },
+                { iue: "2-1/2020", id_juzgado: 4 },
+            ],
+        },
+        documento: {
+            tipo_documento: "Solicitud de desarchivo",
+            datos_extraidos: "{}",
+            confianza_ocr: "0.91",
+        },
+        fecha_extraida: "2026-12-01",
+        juzgado_extraido: "Juzgado Civil",
+        departamento_extraido: "Montevideo",
+        juzgados: [{ texto: "Juzgado Civil", id_juzgado: 4, cantidad_expedientes: 2, sugeridos: [] }],
+        expedientes: [
+            {
+                id_expediente: 8,
+                iue: "2-55/2019",
+                ficha: "F-8",
+                nro_archivo: null,
+                juzgado: "Juzgado Civil",
+                id_juzgado: 4,
+                observaciones: null,
+                confianza: { iue: 0.95 },
+            },
+            {
+                id_expediente: null,
+                iue: "2-1/2020",
+                ficha: null,
+                nro_archivo: null,
+                juzgado: "Juzgado Civil",
+                id_juzgado: 4,
+                observaciones: null,
+                confianza: { iue: 0.6 },
+            },
+        ],
+        errores: [],
+        advertencias: [
+            "expedientes[1].iue: lectura dudosa (confianza 60%), verifíquela",
+            "1 de 2 expedientes no figuran como registrados; se registrarán al confirmar",
+        ],
         ...overrides,
     };
 }

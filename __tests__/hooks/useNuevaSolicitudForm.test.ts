@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { desdeExtraccion } from "@/lib/solicitudes/extraccion";
 import { SessionExpiredError } from "@/services/solicitudes/solicitudService";
+import { makeExtraccionSolicitud } from "../helpers/fixtures";
 
 const logout = vi.fn();
 vi.mock("@/components/auth/AuthContext", () => ({ useAuth: () => ({ logout }) }));
@@ -180,5 +182,58 @@ describe("useNuevaSolicitudForm", () => {
         unmount();
         reject(new Error("x"));
         expect(await promise).toBe(false);
+    });
+});
+
+describe("useNuevaSolicitudForm con un documento", () => {
+    it("carga lo leído y lo envía con el documento", async () => {
+        service.createSolicitud.mockResolvedValueOnce({ id_solicitud: 1 });
+        const extraccion = makeExtraccionSolicitud();
+        const { result } = renderHook(() => useNuevaSolicitudForm());
+        expect(result.current.estaVacio()).toBe(true);
+
+        act(() => result.current.cargarExtraccion(desdeExtraccion(extraccion)));
+        expect(result.current.estaVacio()).toBe(false);
+        expect(result.current.formData).toEqual({ id_tipo: 2, origen: "Juzgado Civil", observaciones: "Urgente" });
+        expect(result.current.expedientes).toHaveLength(2);
+        expect(result.current.expandedKey).toBe(result.current.expedientes[0].key);
+
+        await act(async () => {
+            await result.current.handleSubmit();
+        });
+        expect(service.createSolicitud).toHaveBeenCalledWith({
+            id_tipo: 2,
+            origen: "Juzgado Civil",
+            observaciones: "Urgente",
+            expedientes: [
+                { id_expediente: 8, observaciones: "Caja 3" },
+                { iue: "2-1/2020", ficha: undefined, nro_archivo: undefined, id_juzgado: 4, observaciones: undefined },
+            ],
+            documento: extraccion.documento,
+        });
+    });
+
+    it("deja de usar el id del registrado si se corrigen sus datos", () => {
+        const { result } = renderHook(() => useNuevaSolicitudForm());
+        act(() => result.current.cargarExtraccion(desdeExtraccion(makeExtraccionSolicitud())));
+        const key = result.current.expedientes[0].key;
+
+        act(() => result.current.handleExpedienteChange(key, "observaciones", "Otra caja"));
+        expect(result.current.expedientes[0].id_registrado).toBe(8);
+
+        act(() => result.current.handleExpedienteChange(key, "ficha", "F-9"));
+        expect(result.current.expedientes[0].id_registrado).toBeUndefined();
+        expect(result.current.expedientes[0].ficha).toBe("F-9");
+    });
+
+    it("sin expedientes leídos no despliega ninguno", () => {
+        const { result } = renderHook(() => useNuevaSolicitudForm());
+        act(() =>
+            result.current.cargarExtraccion({
+                ...desdeExtraccion(makeExtraccionSolicitud()),
+                expedientes: [],
+            })
+        );
+        expect(result.current.expandedKey).toBeNull();
     });
 });

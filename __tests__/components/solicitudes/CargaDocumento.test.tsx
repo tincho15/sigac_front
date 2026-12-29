@@ -1,0 +1,153 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import NuevaSolicitudForm from "@/components/solicitudes/NuevaSolicitudForm";
+import type { ExtraccionSolicitud } from "@/types/solicitud";
+import { resetAuth } from "../../helpers/auth";
+import { makeExtraccionSolicitud } from "../../helpers/fixtures";
+import { getSelects } from "../../helpers/juzgados";
+import { resetNavigation, router } from "../../helpers/navigation";
+
+vi.mock("next/navigation", () => import("../../helpers/navigation"));
+vi.mock("@/components/auth/AuthContext", () => import("../../helpers/auth"));
+vi.mock("@/hooks/useJuzgados", () => import("../../helpers/juzgados"));
+
+const service = vi.hoisted(() => ({ createSolicitud: vi.fn(), extraerSolicitud: vi.fn() }));
+vi.mock("@/services/solicitudes/solicitudService", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    ...service,
+}));
+
+const fotos = [
+    new File(["x"], "hoja1.jpg", { type: "image/jpeg" }),
+    new File(["x"], "hoja2.jpg", { type: "image/jpeg" }),
+];
+const odt = new File(["x"], "oficio.odt", { type: "application/vnd.oasis.opendocument.text" });
+
+const origen = () => screen.getByPlaceholderText(/Quién realiza la solicitud/);
+const inputFotos = () => screen.getByLabelText("Fotos de la solicitud");
+const inputDocumento = () => screen.getByLabelText("Documento de la solicitud");
+
+beforeEach(() => {
+    resetAuth();
+    resetNavigation();
+    service.createSolicitud.mockReset();
+    service.extraerSolicitud.mockReset();
+});
+
+describe("carga desde un documento", () => {
+    it("completa el formulario con las fotos y guarda el documento", async () => {
+        const extraccion = makeExtraccionSolicitud();
+        service.extraerSolicitud.mockResolvedValueOnce(extraccion);
+        service.createSolicitud.mockResolvedValueOnce({ id_solicitud: 5 });
+        const user = userEvent.setup();
+        render(<NuevaSolicitudForm />);
+
+        await user.upload(inputFotos(), fotos);
+
+        expect(service.extraerSolicitud).toHaveBeenCalledWith(fotos, expect.any(AbortSignal));
+        const avisos = await screen.findByRole("alert");
+        expect(avisos).toHaveTextContent("Se completó el formulario con los datos del documento");
+        expect(avisos).toHaveTextContent("Expediente 2 · IUE: lectura dudosa (confianza 60%), verifíquela");
+        expect(origen()).toHaveValue("Juzgado Civil");
+        expect(getSelects()[0]).toHaveTextContent("Desarchivo");
+        expect(screen.getByText("Expedientes (2)")).toBeInTheDocument();
+
+        await user.click(within(avisos).getByRole("button", { name: /close/i }));
+        expect(screen.queryByText("Se completó el formulario con los datos del documento")).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Guardar" }));
+        await waitFor(() => expect(router.push).toHaveBeenCalledWith("/solicitudes"));
+        expect(service.createSolicitud).toHaveBeenCalledWith({
+            id_tipo: 2,
+            origen: "Juzgado Civil",
+            observaciones: "Urgente",
+            expedientes: [
+                { id_expediente: 8, observaciones: "Caja 3" },
+                { iue: "2-1/2020", ficha: undefined, nro_archivo: undefined, id_juzgado: 4, observaciones: undefined },
+            ],
+            documento: extraccion.documento,
+        });
+    });
+
+    it("muestra lo que falta completar", async () => {
+        service.extraerSolicitud.mockResolvedValueOnce(
+            makeExtraccionSolicitud({
+                errores: ["id_tipo: no se reconoció el tipo de solicitud; selecciónelo"],
+                advertencias: [],
+            })
+        );
+        const user = userEvent.setup();
+        render(<NuevaSolicitudForm />);
+        await user.upload(inputDocumento(), odt);
+
+        const avisos = await screen.findByRole("alert");
+        expect(avisos).toHaveTextContent("Para completar o corregir");
+        expect(avisos).toHaveTextContent("Tipo: no se reconoció el tipo de solicitud; selecciónelo");
+        expect(avisos).not.toHaveTextContent("Para revisar");
+    });
+
+    it("pregunta antes de reemplazar lo que se ingresó", async () => {
+        service.extraerSolicitud.mockResolvedValue(makeExtraccionSolicitud());
+        const user = userEvent.setup();
+        render(<NuevaSolicitudForm />);
+        await user.type(origen(), "Mi origen");
+
+        await user.upload(inputDocumento(), odt);
+        let dialogo = await screen.findByRole("dialog");
+        expect(dialogo).toHaveTextContent("¿Reemplazar los datos?");
+        await user.click(within(dialogo).getByRole("button", { name: "Conservar" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        expect(origen()).toHaveValue("Mi origen");
+
+        await user.upload(inputDocumento(), odt);
+        dialogo = await screen.findByRole("dialog");
+        await user.click(within(dialogo).getByRole("button", { name: "Reemplazar" }));
+        await waitFor(() => expect(origen()).toHaveValue("Juzgado Civil"));
+    });
+
+    it("muestra que está leyendo y permite cancelar", async () => {
+        let resolver!: (extraccion: ExtraccionSolicitud) => void;
+        service.extraerSolicitud.mockReturnValueOnce(new Promise((resolve) => (resolver = resolve)));
+        const user = userEvent.setup();
+        render(<NuevaSolicitudForm />);
+
+        await user.upload(inputFotos(), fotos[0]);
+        expect(screen.getByRole("status")).toHaveTextContent("Leyendo el documento...");
+        expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Cargar por foto" })).toBeDisabled();
+
+        await user.click(screen.getByRole("button", { name: "Cancelar lectura" }));
+        expect(screen.queryByRole("status")).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
+
+        resolver(makeExtraccionSolicitud());
+        await waitFor(() => expect(service.extraerSolicitud).toHaveBeenCalledTimes(1));
+        expect(origen()).toHaveValue("");
+    });
+
+    it("muestra el error si no se pudo leer", async () => {
+        service.extraerSolicitud.mockRejectedValueOnce(new Error("No se pudo leer el archivo"));
+        const user = userEvent.setup();
+        render(<NuevaSolicitudForm />);
+        await user.upload(inputDocumento(), odt);
+
+        const alerta = await screen.findByRole("alert");
+        expect(alerta).toHaveTextContent("No se pudo leer el documento");
+        expect(alerta).toHaveTextContent("No se pudo leer el archivo");
+        await user.click(within(alerta).getByRole("button", { name: /close/i }));
+        await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    });
+
+    it("los botones abren el selector de archivos", async () => {
+        const user = userEvent.setup();
+        render(<NuevaSolicitudForm />);
+        const fotosClick = vi.spyOn(inputFotos() as HTMLInputElement, "click");
+        const documentoClick = vi.spyOn(inputDocumento() as HTMLInputElement, "click");
+
+        await user.click(screen.getByRole("button", { name: "Cargar por foto" }));
+        await user.click(screen.getByRole("button", { name: "Cargar por PDF u ODT" }));
+        expect(fotosClick).toHaveBeenCalled();
+        expect(documentoClick).toHaveBeenCalled();
+    });
+});
