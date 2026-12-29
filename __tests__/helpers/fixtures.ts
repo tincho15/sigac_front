@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/components/auth/AuthContext";
 import type { Solicitud } from "@/services/solicitudes/solicitudService";
+import type { ExpedienteListItem } from "@/types/expediente";
 import type { SolicitudDetalle } from "@/types/solicitud";
 import type { Testigo } from "@/types/testigo";
 import type { ExtraccionTransferencia, TransferenciaListItem } from "@/types/transferencia";
@@ -134,6 +135,17 @@ export function makeTestigo(overrides: Partial<Testigo> = {}): Testigo {
         },
         generado_por: { id_usuario: 1, nombre: "Ana Pérez" },
         fecha_generacion: "2026-01-20T10:00:00.000Z",
+        ...overrides,
+    };
+}
+
+export function makeExpedienteListItem(overrides: Partial<ExpedienteListItem> = {}): ExpedienteListItem {
+    return {
+        id_expediente: 1,
+        iue: "2-12345/2024",
+        ficha: "F-1",
+        nro_archivo: "100/2020",
+        juzgado: { id_juzgado: 4, numero: "1", nombre: "Juzgado Civil" },
         ...overrides,
     };
 }
