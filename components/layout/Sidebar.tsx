@@ -17,6 +17,7 @@ import {
 
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import AssignmentIcon from "@mui/icons-material/Assignment";
+import FolderIcon from "@mui/icons-material/Folder";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import PeopleIcon from "@mui/icons-material/People";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
@@ -25,6 +26,7 @@ import SecurityIcon from "@mui/icons-material/Security";
 
 import { useAuth } from "@/components/auth/AuthContext";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
+import { EXPEDIENTES_PATH } from "@/config/expedientes";
 import { ROLES } from "@/config/roles";
 import { METRICAS_PATH } from "@/config/solicitudes";
 import { TRANSFERENCIAS_PATH } from "@/config/transferencias";
@@ -39,6 +41,7 @@ type NavigationItem = {
 
 const navigationItems: NavigationItem[] = [
     { label: "Solicitudes", path: "/solicitudes", icon: AssignmentIcon },
+    { label: "Expedientes", path: EXPEDIENTES_PATH, icon: FolderIcon },
     { label: "Transferencias", path: TRANSFERENCIAS_PATH, icon: MoveToInboxIcon },
     { label: "Métricas", path: METRICAS_PATH, icon: BarChartIcon, roles: [ROLES.ADMINISTRADOR] },
     { label: "Usuarios", path: "/usuarios", icon: PeopleIcon },
