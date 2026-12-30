@@ -39,6 +39,13 @@ export default function useExpedientes() {
             .then((data) => {
                 if (!active) return;
 
+                // La página dejó de existir (p. ej. se editó su único expediente y ya no
+                // cumple los filtros): se pide la última que haya, sin salir de "loading"
+                if (data.expedientes.length === 0 && page > 1) {
+                    setPage(Math.min(page - 1, Math.max(data.totalPages, 1)));
+                    return;
+                }
+
                 setExpedientes(data.expedientes);
                 setTotal(data.total);
                 setTotalPages(data.totalPages);

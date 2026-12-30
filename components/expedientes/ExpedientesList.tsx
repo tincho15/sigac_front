@@ -1,20 +1,26 @@
 "use client";
 
+import { useLayoutEffect, useState } from "react";
 import {
+    Alert,
     Box,
     Button,
     CircularProgress,
     Paper,
+    Snackbar,
     TablePagination,
     Typography,
 } from "@mui/material";
 import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
+import EditarExpedienteDialog from "@/components/expedientes/EditarExpedienteDialog";
 import ExpedientesFiltros from "@/components/expedientes/ExpedientesFiltros";
 import ExpedientesTable from "@/components/expedientes/ExpedientesTable";
 import useExpedientes from "@/hooks/useExpedientes";
+import type { ExpedienteListItem } from "@/types/expediente";
 
-// Listado de expedientes. Lo ven el administrador y el funcionario
+// Listado de expedientes. Lo ven y lo editan el administrador y el funcionario; si el
+// funcionario no tiene permiso sobre un expediente, el backend lo rechaza al guardar
 export default function ExpedientesList() {
     const {
         status,
@@ -28,6 +34,25 @@ export default function ExpedientesList() {
         hayFiltros,
         aplicarFiltros,
     } = useExpedientes();
+
+    const [enEdicion, setEnEdicion] = useState<ExpedienteListItem | null>(null);
+    const [guardado, setGuardado] = useState(false);
+
+    // Al salir del listado la página se oculta sin desmontarse (cacheComponents):
+    // se cierra el diálogo para que no siga abierto al volver
+    useLayoutEffect(() => {
+        return () => {
+            setEnEdicion(null);
+            setGuardado(false);
+        };
+    }, []);
+
+    const handleSaved = () => {
+        setEnEdicion(null);
+        setGuardado(true);
+        // Vuelve a pedir la misma página con los mismos filtros
+        retry();
+    };
 
     return (
         <Box sx={{ maxWidth: 1280, mx: "auto", py: { xs: 2, md: 4 } }}>
@@ -141,7 +166,7 @@ export default function ExpedientesList() {
 
                 {status === "success" && expedientes.length > 0 && (
                     <>
-                        <ExpedientesTable expedientes={expedientes} />
+                        <ExpedientesTable expedientes={expedientes} onEditar={setEnEdicion} />
 
                         <TablePagination
                             component="div"
@@ -169,6 +194,26 @@ export default function ExpedientesList() {
                     </>
                 )}
             </Paper>
+
+            {enEdicion && (
+                <EditarExpedienteDialog
+                    key={enEdicion.id_expediente}
+                    expediente={enEdicion}
+                    onClose={() => setEnEdicion(null)}
+                    onSaved={handleSaved}
+                />
+            )}
+
+            <Snackbar
+                open={guardado}
+                autoHideDuration={4000}
+                onClose={() => setGuardado(false)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                <Alert severity="success" variant="filled" onClose={() => setGuardado(false)}>
+                    Expediente actualizado correctamente
+                </Alert>
+            </Snackbar>
         </Box>
     );
 }

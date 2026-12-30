@@ -61,6 +61,22 @@ describe("useExpedientes", () => {
         expect(getExpedientes).toHaveBeenCalledTimes(1);
     });
 
+    it("si la página dejó de existir, muestra la última disponible", async () => {
+        getExpedientes.mockResolvedValueOnce(page(1, 2));
+        const { result } = renderHook(() => useExpedientes());
+        await waitFor(() => expect(result.current.status).toBe("success"));
+
+        getExpedientes
+            .mockResolvedValueOnce({ ...page(2, 1), total: 10, expedientes: [] })
+            .mockResolvedValueOnce({ ...page(1, 1), total: 10 });
+        act(() => result.current.nextPage());
+
+        await waitFor(() => expect(result.current.status).toBe("success"));
+        expect(result.current).toMatchObject({ page: 1, total: 10 });
+        expect(result.current.expedientes).toHaveLength(2);
+        expect(getExpedientes).toHaveBeenLastCalledWith(1, 10, {});
+    });
+
     it("aplica filtros y vuelve a la primera página", async () => {
         getExpedientes.mockImplementation(async (n: number) => page(n));
         const { result } = renderHook(() => useExpedientes());
