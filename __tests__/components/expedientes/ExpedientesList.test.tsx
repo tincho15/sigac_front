@@ -1,13 +1,16 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ExpedientesFiltros from "@/components/expedientes/ExpedientesFiltros";
 import ExpedientesList from "@/components/expedientes/ExpedientesList";
 import ExpedientesTable from "@/components/expedientes/ExpedientesTable";
 import { makeExpedienteListItem } from "../../helpers/fixtures";
+import { mockFetch, mockResponse } from "../../helpers/fetch";
 import { elegirJuzgado, JUZGADOS, resetJuzgados } from "../../helpers/juzgados";
 
 vi.mock("@/hooks/useJuzgados", () => import("../../helpers/juzgados"));
+
+vi.mock("@/components/auth/AuthContext", () => ({ useAuth: () => ({ logout: vi.fn() }) }));
 
 const listHook = vi.hoisted(() => ({}) as Record<string, unknown>);
 vi.mock("@/hooks/useExpedientes", () => ({ default: () => listHook }));
@@ -141,5 +144,26 @@ describe("ExpedientesList", () => {
         expect(listHook.aplicarFiltros).toHaveBeenCalledWith({ ficha: "F-1" });
         await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
         expect(listHook.aplicarFiltros).toHaveBeenLastCalledWith({});
+    });
+
+    it("edita un expediente, avisa y recarga el listado", async () => {
+        Object.assign(listHook, {
+            status: "success",
+            total: 1,
+            expedientes: [makeExpedienteListItem()],
+        });
+        const fetchMock = mockFetch(mockResponse({ id_expediente: 1 }));
+        const user = userEvent.setup();
+        render(<ExpedientesList />);
+
+        await user.click(screen.getByRole("button", { name: "Editar expediente 2-12345/2024" }));
+        const ficha = within(screen.getByRole("dialog")).getByLabelText("Ficha");
+        await user.type(ficha, "2");
+        await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+        expect(await screen.findByText("Expediente actualizado correctamente")).toBeInTheDocument();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(listHook.retry).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
 });

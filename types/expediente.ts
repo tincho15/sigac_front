@@ -26,3 +26,12 @@ export type ExpedientesResponse = {
     totalPages: number;
     expedientes: ExpedienteListItem[];
 };
+
+// Corrección de un expediente (PATCH /expedientes/:id): solo se envían los datos que
+// cambiaron. null borra un identificador
+export type CambiosExpediente = {
+    iue?: string | null;
+    ficha?: string | null;
+    nro_archivo?: string | null;
+    id_juzgado?: number;
+};
