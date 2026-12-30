@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { SessionExpiredError } from "@/services/solicitudes/solicitudService";
 import {
     createTransferencia,
+    EXPORTACION_ERROR,
+    exportarTransferencia,
     extraerTransferencia,
     getTransferencias,
     TransferenciaServiceError,
@@ -103,5 +105,54 @@ describe("getTransferencias", () => {
     ])("informa el error ante %s", async (_, response) => {
         mockFetch(response);
         await expect(getTransferencias()).rejects.toThrow("No se pudieron cargar las transferencias.");
+    });
+});
+
+describe("exportarTransferencia", () => {
+    const respuestaArchivo = (contentDisposition?: string) =>
+        ({
+            ok: true,
+            status: 200,
+            headers: new Headers(contentDisposition ? { "Content-Disposition": contentDisposition } : {}),
+            blob: () => Promise.resolve(new Blob(["IUE"])),
+        }) as unknown as Response;
+
+    it("descarga el CSV con el nombre que indica el backend", async () => {
+        const fetchMock = mockFetch(respuestaArchivo('attachment; filename="transferencia-4.csv"'));
+
+        const archivo = await exportarTransferencia(4);
+
+        expect(fetchMock).toHaveBeenCalledWith("/api/transferencias/4/exportacion", {
+            method: "GET",
+            cache: "no-store",
+        });
+        expect(archivo.nombre).toBe("transferencia-4.csv");
+        expect(await archivo.contenido.text()).toBe("IUE");
+    });
+
+    it("usa un nombre por defecto si el backend no lo indica", async () => {
+        mockFetch(respuestaArchivo());
+        expect((await exportarTransferencia(7)).nombre).toBe("transferencia-7.csv");
+    });
+
+    it("lanza SessionExpiredError con 401", async () => {
+        mockFetch(mockResponse({}, { status: 401 }));
+        await expect(exportarTransferencia(4)).rejects.toBeInstanceOf(SessionExpiredError);
+    });
+
+    it("informa el error del backend o el mensaje del CU-16", async () => {
+        mockFetch(mockResponse({ message: "La transferencia indicada no existe" }, { status: 404 }));
+        await expect(exportarTransferencia(4)).rejects.toThrow("La transferencia indicada no existe");
+
+        mockFetch(mockResponse(null, { status: 500, json: false }));
+        await expect(exportarTransferencia(4)).rejects.toThrow(EXPORTACION_ERROR);
+
+        mockFetch(mockResponse({}, { status: 403 }));
+        await expect(exportarTransferencia(4)).rejects.toThrow("Error al exportar archivo, intente nuevamente");
+    });
+
+    it("informa si no hay conexión", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+        await expect(exportarTransferencia(4)).rejects.toThrow("No se pudo conectar con el servidor.");
     });
 });

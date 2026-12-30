@@ -1,3 +1,4 @@
+import { nombreDeArchivo, type ArchivoDescargado } from "@/lib/descargas";
 import { SessionExpiredError, tieneValor } from "@/services/solicitudes/solicitudService";
 import type {
     ExtraccionTransferencia,
@@ -112,4 +113,33 @@ export async function getTransferencias(
     }
 
     return data;
+}
+
+// Mensaje del CU-16 (caso de error 3.1)
+export const EXPORTACION_ERROR = "Error al exportar archivo, intente nuevamente";
+
+// CSV de una transferencia registrada, para descargar (CU-16)
+export async function exportarTransferencia(idTransferencia: number): Promise<ArchivoDescargado> {
+    const response = await fetch(`/api/transferencias/${idTransferencia}/exportacion`, {
+        method: "GET",
+        cache: "no-store",
+    }).catch(() => {
+        throw new Error("No se pudo conectar con el servidor.");
+    });
+
+    if (response.status === 401) {
+        throw new SessionExpiredError();
+    }
+
+    if (!response.ok) {
+        const data: ErrorResponse | null = await response.json().catch(() => null);
+        throw new Error(data?.message || EXPORTACION_ERROR);
+    }
+
+    return {
+        nombre:
+            nombreDeArchivo(response.headers.get("Content-Disposition")) ??
+            `transferencia-${idTransferencia}.csv`,
+        contenido: await response.blob(),
+    };
 }

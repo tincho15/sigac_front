@@ -25,6 +25,14 @@ const listHook = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useTransferencias", () => ({ default: () => listHook }));
 
+const exportacionHook = vi.hoisted(() => ({
+    exportando: null as number | null,
+    error: "",
+    exportar: vi.fn(),
+    cerrarError: vi.fn(),
+}));
+vi.mock("@/hooks/useExportarTransferencia", () => ({ default: () => exportacionHook }));
+
 beforeEach(() => {
     resetJuzgados();
     resetNavigation("/transferencias");
@@ -38,6 +46,12 @@ beforeEach(() => {
         previousPage: vi.fn(),
         retry: vi.fn(),
         aplicarFiltros: vi.fn(),
+    });
+    Object.assign(exportacionHook, {
+        exportando: null,
+        error: "",
+        exportar: vi.fn(),
+        cerrarError: vi.fn(),
     });
 });
 
@@ -191,5 +205,65 @@ describe("TransferenciasList", () => {
         expect(listHook.aplicarFiltros).toHaveBeenCalledWith({ fecha_desde: "2026-01-01" });
         await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
         expect(listHook.aplicarFiltros).toHaveBeenLastCalledWith({});
+    });
+});
+
+describe("exportación de transferencias", () => {
+    const exportar = (id: number) =>
+        screen.getByRole("button", { name: `Exportar transferencia #${id} en CSV` });
+
+    it("la tabla no ofrece exportar si no se indica cómo", () => {
+        render(<TransferenciasTable transferencias={[makeTransferenciaListItem()]} />);
+        expect(screen.queryByRole("button", { name: /Exportar transferencia/ })).not.toBeInTheDocument();
+    });
+
+    it("exporta la transferencia de la fila", async () => {
+        Object.assign(listHook, {
+            status: "success",
+            total: 2,
+            transferencias: [
+                makeTransferenciaListItem({ id_transferencia: 4 }),
+                makeTransferenciaListItem({ id_transferencia: 5 }),
+            ],
+        });
+        render(<TransferenciasList />);
+
+        expect(exportar(4)).toHaveTextContent("Exportar CSV");
+        await userEvent.click(exportar(5));
+        expect(exportacionHook.exportar).toHaveBeenCalledWith(5);
+    });
+
+    it("mientras exporta una, muestra su avance y no deja exportar otra", () => {
+        Object.assign(listHook, {
+            status: "success",
+            total: 2,
+            transferencias: [
+                makeTransferenciaListItem({ id_transferencia: 4 }),
+                makeTransferenciaListItem({ id_transferencia: 5 }),
+            ],
+        });
+        exportacionHook.exportando = 4;
+        render(<TransferenciasList />);
+
+        expect(exportar(4)).toHaveTextContent("Exportando...");
+        expect(exportar(4)).toHaveAttribute("aria-busy", "true");
+        expect(exportar(4)).toBeDisabled();
+        expect(exportar(5)).toBeDisabled();
+        expect(exportar(5)).toHaveTextContent("Exportar CSV");
+    });
+
+    it("muestra el error y permite cerrarlo", async () => {
+        Object.assign(listHook, {
+            status: "success",
+            total: 1,
+            transferencias: [makeTransferenciaListItem({ id_transferencia: 4 })],
+        });
+        exportacionHook.error = "Error al exportar archivo, intente nuevamente";
+        render(<TransferenciasList />);
+
+        const alerta = screen.getByRole("alert");
+        expect(alerta).toHaveTextContent("Error al exportar archivo, intente nuevamente");
+        await userEvent.click(screen.getByRole("button", { name: /close/i }));
+        expect(exportacionHook.cerrarError).toHaveBeenCalled();
     });
 });

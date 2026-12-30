@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import {
+    Alert,
     Box,
     Button,
     CircularProgress,
     Paper,
+    Snackbar,
     TablePagination,
     Typography,
 } from "@mui/material";
@@ -14,6 +16,7 @@ import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import MoveToInboxOutlinedIcon from "@mui/icons-material/MoveToInboxOutlined";
 import TransferenciasFiltros from "@/components/transferencias/TransferenciasFiltros";
 import TransferenciasTable from "@/components/transferencias/TransferenciasTable";
+import useExportarTransferencia from "@/hooks/useExportarTransferencia";
 import useTransferencias from "@/hooks/useTransferencias";
 import { NEW_TRANSFERENCIA_PATH } from "@/config/transferencias";
 
@@ -32,6 +35,9 @@ export default function TransferenciasList() {
         hayFiltros,
         aplicarFiltros,
     } = useTransferencias();
+
+    // Exportación en CSV de cada transferencia (CU-16)
+    const exportacion = useExportarTransferencia();
 
     return (
         <Box sx={{ maxWidth: 1280, mx: "auto", py: { xs: 2, md: 4 } }}>
@@ -166,7 +172,11 @@ export default function TransferenciasList() {
 
                 {status === "success" && transferencias.length > 0 && (
                     <>
-                        <TransferenciasTable transferencias={transferencias} />
+                        <TransferenciasTable
+                            transferencias={transferencias}
+                            onExportar={exportacion.exportar}
+                            exportando={exportacion.exportando}
+                        />
 
                         <TablePagination
                             component="div"
@@ -194,6 +204,22 @@ export default function TransferenciasList() {
                     </>
                 )}
             </Paper>
+
+            {/* Error al exportar (CU-16, caso de error 3.1) */}
+            <Snackbar
+                open={exportacion.error !== ""}
+                autoHideDuration={6000}
+                onClose={(_, reason) => {
+                    if (reason !== "clickaway") exportacion.cerrarError();
+                }}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                {exportacion.error ? (
+                    <Alert severity="error" variant="filled" onClose={exportacion.cerrarError}>
+                        {exportacion.error}
+                    </Alert>
+                ) : undefined}
+            </Snackbar>
         </Box>
     );
 }
