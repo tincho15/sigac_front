@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+    aplicarJuzgado,
     desdeExtraccion,
     describirMensaje,
     formularioVacio,
+    juzgadosPorElegir,
+    sinDudoso,
     validarArchivos,
 } from "@/lib/solicitudes/extraccion";
 import { EMPTY_FORM, emptyExpediente } from "@/lib/solicitudes/solicitudForm";
@@ -120,5 +123,103 @@ describe("validarArchivos", () => {
         expect(validarArchivos([archivo("grande.pdf", "application/pdf", 10 * 1024 * 1024 + 1)])).toBe(
             "Cada archivo puede tener hasta 10 MB"
         );
+    });
+});
+
+describe("revisión de lo leído", () => {
+    const sinIdentificar = () =>
+        makeExtraccionSolicitud({
+            borrador: { id_tipo: 2, origen: "Florida", expedientes: [{ iue: "2-1/2020" }, { ficha: "F-1" }] },
+            juzgados: [
+                {
+                    texto: "Jdo Florida 2do",
+                    id_juzgado: null,
+                    cantidad_expedientes: 2,
+                    sugeridos: [{ id_juzgado: 4, numero: "1", nombre: "Juzgado Civil" }],
+                },
+            ],
+            expedientes: [
+                {
+                    id_expediente: null,
+                    iue: "2-1/2020",
+                    ficha: null,
+                    nro_archivo: "5/2020",
+                    juzgado: "Jdo Florida 2do",
+                    id_juzgado: null,
+                    observaciones: null,
+                    confianza: { iue: 0.95, nro_archivo: 0.55, ficha: null },
+                },
+                {
+                    id_expediente: null,
+                    iue: null,
+                    ficha: "F-1",
+                    nro_archivo: null,
+                    juzgado: "Jdo Florida 2do",
+                    id_juzgado: null,
+                    observaciones: null,
+                    confianza: { iue: 0.2, ficha: 0.7 },
+                },
+            ],
+            errores: [
+                'id_juzgado: no se pudo identificar el juzgado "Jdo Florida 2do"; selecciónelo',
+                "origen: algo",
+            ],
+        });
+
+    it("guarda el juzgado leído y los datos dudosos de cada expediente", () => {
+        const resultado = desdeExtraccion(makeExtraccionSolicitud());
+        expect(resultado.expedientes[0].lectura).toEqual({ juzgado: "Juzgado Civil", dudosos: {} });
+        expect(resultado.expedientes[1].lectura).toEqual({ juzgado: "Juzgado Civil", dudosos: { iue: 0.6 } });
+        expect(resultado.juzgadosSinIdentificar).toEqual([]);
+    });
+
+    it("no marca como dudoso un dato vacío ni uno sin confianza", () => {
+        const [primero, segundo] = desdeExtraccion(sinIdentificar()).expedientes;
+        expect(primero.lectura?.dudosos).toEqual({ nro_archivo: 0.55 });
+        expect(segundo.lectura?.dudosos).toEqual({ ficha: 0.7 });
+    });
+
+    it("informa los juzgados sin identificar y saca su error de la lista", () => {
+        const resultado = desdeExtraccion(sinIdentificar());
+        expect(resultado.juzgadosSinIdentificar).toEqual([
+            { texto: "Jdo Florida 2do", sugeridos: [{ id_juzgado: 4, numero: "1", nombre: "Juzgado Civil" }] },
+        ]);
+        expect(resultado.errores).toEqual(["Origen: algo"]);
+    });
+
+    it("juzgadosPorElegir cuenta los expedientes que todavía no tienen juzgado", () => {
+        const { juzgadosSinIdentificar, expedientes } = desdeExtraccion(sinIdentificar());
+        expect(juzgadosPorElegir(juzgadosSinIdentificar, expedientes)).toEqual([
+            { ...juzgadosSinIdentificar[0], cantidad: 2 },
+        ]);
+
+        const uno = [{ ...expedientes[0], id_juzgado: "6" }, expedientes[1]];
+        expect(juzgadosPorElegir(juzgadosSinIdentificar, uno)[0].cantidad).toBe(1);
+
+        const ninguno = expedientes.map((e) => ({ ...e, id_juzgado: "6" }));
+        expect(juzgadosPorElegir(juzgadosSinIdentificar, ninguno)).toEqual([]);
+    });
+
+    it("aplicarJuzgado completa solo los de ese juzgado que no tienen uno", () => {
+        const { expedientes } = desdeExtraccion(sinIdentificar());
+        const otro = { ...emptyExpediente(), lectura: { juzgado: "Otro", dudosos: {} } };
+        const manual = emptyExpediente();
+        const elegido = { ...expedientes[1], id_juzgado: "6" };
+
+        const resultado = aplicarJuzgado([expedientes[0], elegido, otro, manual], "Jdo Florida 2do", 4);
+
+        expect(resultado.map((e) => e.id_juzgado)).toEqual(["4", "6", "", ""]);
+        expect(resultado[1]).toBe(elegido);
+        expect(resultado[2]).toBe(otro);
+    });
+
+    it("sinDudoso quita la marca de un dato y deja el resto", () => {
+        const [primero] = desdeExtraccion(sinIdentificar()).expedientes;
+        const conDos = { ...primero, lectura: { juzgado: null, dudosos: { iue: 0.5, ficha: 0.6 } } };
+
+        expect(sinDudoso(conDos, "iue").lectura?.dudosos).toEqual({ ficha: 0.6 });
+        expect(sinDudoso(conDos, "nro_archivo")).toBe(conDos);
+        const manual = emptyExpediente();
+        expect(sinDudoso(manual, "iue")).toBe(manual);
     });
 });

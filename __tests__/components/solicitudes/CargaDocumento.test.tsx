@@ -151,3 +151,104 @@ describe("carga desde un documento", () => {
         expect(documentoClick).toHaveBeenCalled();
     });
 });
+
+describe("revisión de los expedientes leídos", () => {
+    const conDudasYSinJuzgado = () =>
+        makeExtraccionSolicitud({
+            juzgados: [
+                {
+                    texto: "Jdo Florida 2do",
+                    id_juzgado: null,
+                    cantidad_expedientes: 1,
+                    sugeridos: [{ id_juzgado: 4, numero: "1", nombre: "Juzgado Civil" }],
+                },
+            ],
+            expedientes: [
+                makeExtraccionSolicitud().expedientes[0],
+                {
+                    ...makeExtraccionSolicitud().expedientes[1],
+                    juzgado: "Jdo Florida 2do",
+                    id_juzgado: null,
+                },
+            ],
+            borrador: {
+                id_tipo: 2,
+                origen: "Florida",
+                expedientes: [{ id_expediente: 8, observaciones: "Caja 3" }, { iue: "2-1/2020" }],
+            },
+            errores: ['id_juzgado: no se pudo identificar el juzgado "Jdo Florida 2do"; selecciónelo'],
+            advertencias: [],
+        });
+
+    async function cargar(extraccion = conDudasYSinJuzgado()) {
+        service.extraerSolicitud.mockResolvedValueOnce(extraccion);
+        const user = userEvent.setup();
+        render(<NuevaSolicitudForm />);
+        await user.upload(inputDocumento(), odt);
+        await screen.findByText("Se completó el formulario con los datos del documento");
+        return user;
+    }
+
+    it("marca los expedientes ya registrados y los nuevos", async () => {
+        await cargar();
+        expect(screen.getByText("Ya registrado")).toBeInTheDocument();
+        expect(screen.getByText("Nuevo")).toBeInTheDocument();
+        expect(screen.getByText(/Ya está registrado: se vincula a la solicitud/)).toBeInTheDocument();
+        // El expediente con un dato dudoso se marca aunque esté plegado
+        expect(screen.queryByText("Lectura dudosa")).toBeInTheDocument();
+    });
+
+    it("elige el juzgado sugerido para sus expedientes", async () => {
+        const user = await cargar();
+        const aviso = screen.getByText("No se identificó el juzgado «Jdo Florida 2do»").closest('[role="alert"]') as HTMLElement;
+        expect(aviso).toHaveTextContent("se completa en el 1 expediente sin juzgado");
+        // El error del juzgado no se repite en la lista de lo que falta corregir
+        expect(screen.queryByText(/no se pudo identificar el juzgado/)).not.toBeInTheDocument();
+
+        await user.click(within(aviso).getByRole("button", { name: "Juzgado Civil (Nº 1)" }));
+
+        expect(screen.queryByText("No se identificó el juzgado «Jdo Florida 2do»")).not.toBeInTheDocument();
+        await user.click(screen.getByText("Expediente 2"));
+        expect(await screen.findAllByDisplayValue("Juzgado Civil (Nº 1)")).not.toHaveLength(0);
+    });
+
+    it("busca otro juzgado si no está entre los sugeridos", async () => {
+        const user = await cargar();
+        const aviso = screen.getByText("No se identificó el juzgado «Jdo Florida 2do»").closest('[role="alert"]') as HTMLElement;
+
+        await user.type(within(aviso).getByRole("combobox", { name: "Buscar juzgado" }), "penal");
+        await user.keyboard("{Enter}");
+
+        expect(screen.queryByText("No se identificó el juzgado «Jdo Florida 2do»")).not.toBeInTheDocument();
+    });
+
+    it("avisa si el documento no indica el juzgado", async () => {
+        const extraccion = conDudasYSinJuzgado();
+        extraccion.juzgados[0] = { ...extraccion.juzgados[0], texto: null, sugeridos: [] };
+        extraccion.expedientes[1] = { ...extraccion.expedientes[1], juzgado: null };
+        await cargar(extraccion);
+        expect(screen.getByText("El documento no indica el juzgado")).toBeInTheDocument();
+        expect(screen.getByText("Búsquelo por su nombre:")).toBeInTheDocument();
+    });
+
+    it("marca la lectura dudosa y permite confirmarla", async () => {
+        const user = await cargar();
+        expect(screen.getByText("Lectura dudosa")).toBeInTheDocument();
+
+        await user.click(screen.getByText("Expediente 2"));
+        expect(await screen.findByText(/Lectura dudosa \(60%\), compárelo con el original/)).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "IUE del expediente 2 es correcto" }));
+
+        expect(screen.queryByText(/Lectura dudosa/)).not.toBeInTheDocument();
+    });
+
+    it("al cambiar los datos de un registrado pasa a nuevo", async () => {
+        const user = await cargar();
+        const ficha = screen.getByDisplayValue("F-8");
+        await user.clear(ficha);
+        await user.type(ficha, "F-9");
+        expect(screen.queryByText("Ya registrado")).not.toBeInTheDocument();
+        expect(screen.getAllByText("Nuevo")).toHaveLength(2);
+    });
+});

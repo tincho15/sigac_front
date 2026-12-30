@@ -1,3 +1,5 @@
+import type { JuzgadoResumen } from "@/types/juzgado";
+
 // Tipos del detalle de solicitud.
 // Reflejan el DTO del backend (Backend/src/dtos/solicitud.dto.js -> toSolicitudDetalleResponse).
 // Las fechas llegan serializadas como string ISO.
@@ -123,7 +125,7 @@ export type ExtraccionSolicitud = {
         texto: string | null;
         id_juzgado: number | null;
         cantidad_expedientes: number;
-        sugeridos: { id_juzgado: number; nombre: string }[];
+        sugeridos: JuzgadoResumen[];
     }[];
     // En el orden del borrador: lo que se leyó de cada uno y su confianza (0 a 1)
     expedientes: {
